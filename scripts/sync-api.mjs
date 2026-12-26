@@ -1,5 +1,5 @@
 // Copies the API description and the error list from the Brisk source code, where tests check them.
-// Usage: npm run sync -- ../brisk
+// Usage: bun run sync ../brisk
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
