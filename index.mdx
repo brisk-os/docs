@@ -10,11 +10,12 @@ description: Post journals to a double-entry ledger, and read reports you can tr
 
 Brisk keeps the books of a business. With the API you can add accounts, post journals and read reports from your own software.
 
-## Three things you can rely on
+## Four things you can rely on
 
 - **A posted journal never changes.** You correct a mistake with a second journal that reverses the first.
 - **Amounts are exact.** They are sent as text, such as `"1500.00"`, so nothing is rounded on the way.
 - **Retrying a journal is safe.** Send the same `Idempotency-Key` again, and the journal is posted only once.
+- **An event is recorded once.** Give a journal your own id for the event, and the book refuses a second one with the same id.
 
 ## The words we use
 
@@ -30,4 +31,4 @@ Brisk keeps the books of a business. With the API you can add accounts, post jou
 
 ## Next
 
-Follow the [quickstart](/quickstart) to post your first journal, or open the [API reference](/reference/overview).
+Follow the [quickstart](/quickstart) to post your first journal. Then [connect another system](/connect-another-system), or open the [API reference](/reference/overview).

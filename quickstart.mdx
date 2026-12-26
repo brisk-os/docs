@@ -53,7 +53,7 @@ export CAPITAL=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
 echo $BANK $CAPITAL
 ```
 
-Both ids start with `acct_`. If you see `null`, the book may require account codes: add a `"code"` of your own to each account.
+Both ids start with `acct_`. If you see `null`, the book may already have an account with that name, or it may require account codes. Use another name, or add a `"code"` of your own to each account.
 
 </Step>
 <Step title="Post the journal">

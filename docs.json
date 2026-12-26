@@ -12,7 +12,7 @@
       {
         "tab": "Developers",
         "groups": [
-          { "group": "Start", "pages": ["index", "quickstart"] },
+          { "group": "Start", "pages": ["index", "quickstart", "connect-another-system"] },
           { "group": "Look up", "pages": ["errors"] }
         ]
       },

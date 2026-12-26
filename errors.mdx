@@ -35,9 +35,9 @@ The body is not one JSON object, gives a field twice, or has the character U+000
 
 ### CURSOR_INVALID
 
-The cursor was changed, or it belongs to another list, filter or order.
+The cursor was changed, or it belongs to another request.
 
-**What to do:** Start again without a cursor, and keep the same filters while you follow `next_cursor`.
+**What to do:** Start again without a cursor, and change nothing but `limit` while you follow `next_cursor`.
 
 ### VALIDATION_FAILED
 
@@ -366,6 +366,36 @@ All lines are on the same side.
 The journal's total is larger than one journal can hold.
 
 **What to do:** Split it into several journals.
+
+### EXTERNAL_ID_CONFLICT
+
+A journal in this book already has this `external_id`, so the event is already recorded. `journal_id` is that journal, even if it was reversed.
+
+**What to do:** If it is the same event, use that journal. If it is a new or corrected event, send a new `external_id`.
+
+### EXTERNAL_ID_INVALID
+
+The `external_id` is empty, too long, or has a space or another character that is not accepted.
+
+**What to do:** Use 1 to 128 printable ASCII characters, without spaces.
+
+### SOURCE_TYPE_INVALID
+
+The `type` of the `source` does not have the accepted form.
+
+**What to do:** Start with a lowercase letter. After it, use up to 63 lowercase letters, digits, `_`, `.` or `-`.
+
+### SOURCE_TYPE_RESERVED
+
+The type `brisk`, and every type that starts with `brisk.`, is kept for Brisk itself.
+
+**What to do:** Use another type, such as the name of the thing in your own system.
+
+### SOURCE_ID_INVALID
+
+The `id` of the `source` is empty, too long, or has a space or another character that is not accepted.
+
+**What to do:** Use 1 to 128 printable ASCII characters, without spaces.
 
 ### JOURNAL_NUMBERS_EXHAUSTED
 

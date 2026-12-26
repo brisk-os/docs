@@ -4,7 +4,7 @@
     "title": "Brisk API",
     "version": "0.6.0-development",
     "summary": "The Brisk accounting API.",
-    "description": "Every address starts with `/api/v1`. Requests and answers are JSON.\n\n> **The API is not open yet.** It can still change without notice.\n\n## Access\n\nSend a token with every request: `Authorization: Bearer <token>`. A token is made in Brisk, belongs to one organization, and reaches only the books and actions chosen for it. It can never do more than its owner can. Each operation names the scope it needs.\n\nA record your token cannot see is `404`. One it can see but may not use this way is `403`.\n\n## Ids, amounts and dates\n\n- **Ids** start with what they name, such as `book_` or `acct_`. Treat the rest as opaque.\n- **Amounts** are text, such as `\"1500.00\"`, never JSON numbers.\n- **Accounting dates** are `YYYY-MM-DD`. Times are RFC 3339 in UTC.\n\n## Lists\n\nA list answers one page at a time. While `meta.has_more` is `true`, send `meta.next_cursor` back as `cursor` with the same filters. All pages of a report count the same journals, even if more are posted while you read.\n\n## Safe retries\n\nPosting a journal needs an `Idempotency-Key`. Send the same key and body again and you get the first result back. The same key with a different body is `409`.\n\n## Changing a record\n\nRecords that can change come with an `ETag`. Send it back as `If-Match` when you change one. If someone else changed the record first, you get `412`: read it again, then retry.\n\n## Limits\n\n120 requests a minute. After that you get `429`, and `Retry-After` says how many seconds to wait.",
+    "description": "Every address starts with `/api/v1`. Requests and answers are JSON.\n\n> **The API is not open yet.** It can still change without notice.\n\n## Access\n\nSend a token with every request: `Authorization: Bearer <token>`. A token is made in Brisk, belongs to one organization, and reaches only the books and actions chosen for it. It can never do more than its owner can. Each operation names the scope it needs.\n\nA record your token cannot see is `404`. One it can see but may not use this way is `403`.\n\n## Ids, amounts and dates\n\n- **Ids** start with what they name, such as `book_` or `acct_`. Treat the rest as opaque.\n- **Amounts** are text, such as `\"1500.00\"`, never JSON numbers.\n- **Accounting dates** are `YYYY-MM-DD`. Times are RFC 3339 in UTC.\n\n## Lists\n\nA list answers one page at a time. While `meta.has_more` is `true`, send `meta.next_cursor` back as `cursor` and change nothing but `limit`. All pages of a report count the same journals, even if more are posted while you read.\n\n## Safe retries\n\nPosting a journal needs an `Idempotency-Key`. Send the same key and body again and you get the first result back. The same key with a different body is `409`.\n\nThe key protects one request. To make sure an event is never recorded twice, also send `external_id`, your own id for it.\n\n## Changing a record\n\nRecords that can change come with an `ETag`. Send it back as `If-Match` when you change one. If someone else changed the record first, you get `412`: read it again, then retry.\n\n## Limits\n\n120 requests a minute. After that you get `429`, and `Retry-After` says how many seconds to wait.",
     "license": {
       "name": "Proprietary",
       "identifier": "LicenseRef-Proprietary"
@@ -1943,8 +1943,8 @@
         "tags": [
           "Journals"
         ],
-        "summary": "A page of posted journals, newest number first",
-        "description": "Summaries without lines, in descending journal number. from and to are inclusive accounting dates (2000-2099); from after to is 400.\nThe cursor is opaque and bound to the book, the filters and the ordering; any other use is 400 CURSOR_INVALID.\nRequires journals:read. Token scope: journals:read.\n",
+        "summary": "List journals, or copy them all",
+        "description": "Lists the journals of a book, newest number first.\n\n**Find journals.** A journal must match every filter you send. account_id and party_id together mean that one line has both. To see everything about one\nbooking, send its source_type and source_id. An id that is not in this book gives an empty list. Percent-encode the values: a + in a query string means a space.\n\n**Keep a copy of a book.** Send after_number with the last number you have, or 0 to start. The oldest number then comes first. Follow next_cursor until has_more\nis false, and start from your last number next time. An empty list means nothing new. Use no filters for a full copy.\n\nThe copy misses nothing. Journal numbers have no gaps, a posted journal never changes, and a book posts one journal at a time: it stays locked until the\nposting is saved. So journal 1043 can never appear after 1044. Filtered numbers do have gaps, so a filtered copy could not see that one is missing.\n\n**Get the lines too.** Send include=lines. A page then stops before the journal that would take it past 5000 lines, but always has at least one journal. It can be\nshorter than limit while has_more is true.\n\nA reversal has reversal_of, so a copy learns that an older journal was reversed. The list does not show reversed_by: it appears on an old journal later, and a copy\nwould miss it.\n\nA cursor works only with the request it came from; only limit may change. Anything else is 400 CURSOR_INVALID.\nRequires journals:read. Token scope: journals:read.\n",
         "x-permission": "journals:read",
         "x-token-scope": "journals:read",
         "security": [
@@ -1975,6 +1975,69 @@
             }
           },
           {
+            "name": "account_id",
+            "in": "query",
+            "description": "Only journals with at least one line on this account.",
+            "schema": {
+              "$ref": "#/components/schemas/AccountId"
+            }
+          },
+          {
+            "name": "party_id",
+            "in": "query",
+            "description": "Only journals with at least one line that names this party. With account_id, the same line must have both. Needs no other permission than journals:read.",
+            "schema": {
+              "$ref": "#/components/schemas/PartyId"
+            }
+          },
+          {
+            "name": "external_id",
+            "in": "query",
+            "description": "Only the journal with exactly this external_id: none or one. Upper and lower case differ.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[!-~]{1,128}$"
+            }
+          },
+          {
+            "name": "source_type",
+            "in": "query",
+            "description": "Only journals whose source has this type. The types kept for Brisk itself can be searched too.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "description": "Only journals whose source has this id. Needs source_type as well: 400 QUERY_INVALID without it.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[!-~]{1,128}$"
+            }
+          },
+          {
+            "name": "after_number",
+            "in": "query",
+            "description": "Only journals after this number, oldest number first. 0 means from the beginning. A number past the last journal gives an empty list.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "description": "lines adds the lines of each journal. A page then has at most 5000 lines, or one journal.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "lines"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "description": "Page size, 1 to 100.",
@@ -1997,7 +2060,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of journal summaries.",
+            "description": "A page of journals, without lines unless include=lines.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2015,6 +2078,11 @@
                           "accounting_date": "2026-04-01",
                           "reference": "OB-1",
                           "description": "Capital contribution",
+                          "external_id": "bank-app:transfer-1",
+                          "source": {
+                            "type": "transfer",
+                            "id": "transfer-1"
+                          },
                           "currency": "INR",
                           "total": "100000.00",
                           "posted_at": "2026-04-01T09:30:00Z",
@@ -2053,8 +2121,8 @@
         "tags": [
           "Journals"
         ],
-        "summary": "Post a balanced journal",
-        "description": "Atomically posts one journal with 2 to 5000 lines. Debits and credits must be exactly equal, every account an active posting account\nof this book, and amounts positive decimal strings within the book currency's precision. Requires the Idempotency-Key header.\nRule failures are 422 with JSON pointers such as /lines/1/amount.\nA line may carry party_id. An account without a party_role refuses one (PARTY_NOT_ALLOWED); an account with one requires an\nactive party of this book in that role (PARTY_REQUIRED, _UNAVAILABLE, _ROLE_MISMATCH, _INACTIVE). A customer's receivable\nand a supplier's payable must also be the account assigned to that party (PARTY_ACCOUNT_MISMATCH). Other accounts, such as customer\ndeposits (Liability) and supplier advances (Asset), need no assignment. Debit and credit are both allowed and one journal may name several parties.\nAny bad line rejects the whole journal as 422 PARTY_ATTRIBUTION_INVALID with the per-line codes under /lines/<n>/party_id;\nnothing is posted and no journal number or Idempotency-Key is consumed. A party from another book or organization is indistinguishable from an unknown one.\nRequires journals:post. Token scope: journals:write. Using a party needs only that, not parties:read.\n",
+        "summary": "Post a journal",
+        "description": "Posts one journal with 2 to 5000 lines, or nothing. Total debits must equal total credits, and every account must be an active posting account of this book.\nAmounts are positive decimal strings, no finer than the book's currency allows. A broken rule is 422, with a pointer such as /lines/1/amount.\n\n**Safe to retry.** Send an Idempotency-Key. The same key with the same journal returns the first answer again.\n\n**Never twice.** Send external_id, your own id for the event. The key protects one request that is retried; external_id protects the event, even if another program\nsends it later. A used one is 409 EXTERNAL_ID_CONFLICT, and journal_id is the first journal. It stays taken after a reversal, so a corrected event needs a new one.\n\n**What caused it.** Send source, a type and an id, such as a booking and its number. Many journals can share one. Brisk stores it but does not check that it exists.\n\nexternal_id and source can never be added or changed later.\n\n**Customers and suppliers.** An account with a party_role needs a party_id on every line: an active customer or supplier of this book. Any other account takes none.\nWhat a customer owes, and what a supplier is owed, can only be posted to that party's main account. Deposits and advances can be on any account of the role.\nOne bad line refuses the whole journal with 422 PARTY_ATTRIBUTION_INVALID, and a code for each line at /lines/<n>/party_id. A party of another book looks like\none that does not exist.\n\nA refused journal uses no number, and its Idempotency-Key can be used again.\nRequires journals:post. Token scope: journals:write. Naming a party needs no other permission.\n",
         "x-permission": "journals:post",
         "x-token-scope": "journals:write",
         "security": [
@@ -2083,6 +2151,11 @@
                     "accounting_date": "2026-04-01",
                     "reference": "OB-1",
                     "description": "Capital contribution",
+                    "external_id": "bank-app:transfer-1",
+                    "source": {
+                      "type": "transfer",
+                      "id": "transfer-1"
+                    },
                     "lines": [
                       {
                         "account_id": "acct_01h455vb4pex5vsknk084sn02q",
@@ -2126,6 +2199,11 @@
                         "accounting_date": "2026-04-01",
                         "reference": "OB-1",
                         "description": "Capital contribution",
+                        "external_id": "bank-app:transfer-1",
+                        "source": {
+                          "type": "transfer",
+                          "id": "transfer-1"
+                        },
                         "currency": "INR",
                         "total": "100000.00",
                         "posted_at": "2026-04-01T09:30:00Z",
@@ -2185,8 +2263,8 @@
         "tags": [
           "Journals"
         ],
-        "summary": "One posted journal with its lines",
-        "description": "The journal is returned as it was posted; later changes to account names or codes do not alter it.\nRequires journals:read. Token scope: journals:read.\n",
+        "summary": "Get a journal",
+        "description": "Returns one journal with its lines, as it was posted. It never changes, except that reversed_by is added when it is reversed.\nRequires journals:read. Token scope: journals:read.\n",
         "x-permission": "journals:read",
         "x-token-scope": "journals:read",
         "security": [
@@ -2221,6 +2299,11 @@
                         "accounting_date": "2026-04-01",
                         "reference": "OB-1",
                         "description": "Capital contribution",
+                        "external_id": "bank-app:transfer-1",
+                        "source": {
+                          "type": "transfer",
+                          "id": "transfer-1"
+                        },
                         "currency": "INR",
                         "total": "100000.00",
                         "posted_at": "2026-04-01T09:30:00Z",
@@ -2274,8 +2357,8 @@
         "tags": [
           "Journals"
         ],
-        "summary": "Reverse one posted journal in full",
-        "description": "Posts a new journal that mirrors every line of the original on the opposite side, with the same accounts and parties, and links the two\n(reversal_of on the new journal, reversed_by on the original). The body carries only accounting_date and reason; the lines are derived on the\nserver. Requires the Idempotency-Key header; a retry returns the same 201 and reversal.\nA journal is reversed once (409 JOURNAL_ALREADY_REVERSED), a reversal cannot be reversed (409 JOURNAL_REVERSAL_NOT_ALLOWED), the date may not be\nbefore the original's (422 at /accounting_date), and reversing never overrides an inactive account or party, or a party no longer assigned\nto the account (409 REVERSAL_NOT_ELIGIBLE, naming original_lines).\nRequires journals:reverse (and journals:post). Token scope: journals:reverse, together with journals:write.\n",
+        "summary": "Reverse a journal",
+        "description": "Undoes a posted journal with a new one: the same accounts, parties and amounts, with debit and credit swapped. You send only the date and the reason.\nThe new journal has reversal_of, and the original gets reversed_by.\n\nThe reversal keeps the source of the original. It has no external_id: the original keeps its own.\n\nIt is refused when:\n- the journal was already reversed (409 JOURNAL_ALREADY_REVERSED);\n- the journal is itself a reversal (409 JOURNAL_REVERSAL_NOT_ALLOWED);\n- the date is before the original's (422 at /accounting_date);\n- an account or party can no longer be posted to (409 REVERSAL_NOT_ELIGIBLE, with the lines in original_lines).\n\nSend an Idempotency-Key. The same key with the same request returns the same reversal.\nRequires journals:reverse and journals:post. Token scopes: journals:reverse and journals:write.\n",
         "x-permission": "journals:reverse",
         "x-token-scope": "journals:reverse",
         "security": [
@@ -2336,8 +2419,13 @@
                         "number": 2,
                         "label": "JE-0002",
                         "accounting_date": "2026-04-10",
-                        "reference": null,
+                        "reference": "Reversal of JE-0001",
                         "description": "Posted to the wrong customer",
+                        "external_id": null,
+                        "source": {
+                          "type": "booking",
+                          "id": "booking-123"
+                        },
                         "currency": "INR",
                         "total": "100.00",
                         "posted_at": "2026-04-10T09:30:00Z",
@@ -7910,6 +7998,12 @@
             ],
             "maxLength": 500
           },
+          "external_id": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "source": {
+            "$ref": "#/components/schemas/JournalSource"
+          },
           "lines": {
             "type": "array",
             "minItems": 2,
@@ -7961,6 +8055,47 @@
           }
         }
       },
+      "ExternalId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[!-~]{1,128}$",
+        "description": "Your id for the event this journal records, unique in the book. 1 to 128 printable ASCII characters without spaces, kept exactly as sent;\nupper and lower case differ. It never changes, and stays taken after the journal is reversed. null when there is none, and always on a reversal.\n",
+        "examples": [
+          "rental-app:booking-123:deposit"
+        ]
+      },
+      "JournalSource": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "id"
+        ],
+        "description": "What caused the journal, such as a booking. Many journals can share one. Brisk stores it but does not check that it exists. It never changes,\nand a reversal has the source of its original. null when there is none.\n",
+        "properties": {
+          "type": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
+            "description": "The kind of thing. The type brisk, and types that start with brisk., are kept for Brisk itself: 422 SOURCE_TYPE_RESERVED."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[!-~]{1,128}$",
+            "description": "Its id in your system. 1 to 128 printable ASCII characters without spaces, kept exactly as sent."
+          }
+        },
+        "examples": [
+          {
+            "type": "booking",
+            "id": "booking-123"
+          }
+        ]
+      },
       "JournalSummary": {
         "type": "object",
         "additionalProperties": false,
@@ -7972,6 +8107,8 @@
           "accounting_date",
           "reference",
           "description",
+          "external_id",
+          "source",
           "currency",
           "total",
           "posted_at",
@@ -8009,6 +8146,12 @@
               "null"
             ]
           },
+          "external_id": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "source": {
+            "$ref": "#/components/schemas/JournalSource"
+          },
           "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
@@ -8022,6 +8165,19 @@
           },
           "posted_by": {
             "$ref": "#/components/schemas/UserId"
+          },
+          "reversal_of": {
+            "$ref": "#/components/schemas/JournalId",
+            "description": "Present only on a reversal: the journal it reverses."
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 5000,
+            "description": "Present only with include=lines. In the order they were submitted.",
+            "items": {
+              "$ref": "#/components/schemas/JournalLine"
+            }
           }
         }
       },
@@ -8036,6 +8192,8 @@
           "accounting_date",
           "reference",
           "description",
+          "external_id",
+          "source",
           "currency",
           "total",
           "posted_at",
@@ -8072,6 +8230,12 @@
               "string",
               "null"
             ]
+          },
+          "external_id": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "source": {
+            "$ref": "#/components/schemas/JournalSource"
           },
           "currency": {
             "type": "string",
@@ -8904,7 +9068,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Stable machine code (VALIDATION_FAILED, NOT_FOUND, FORBIDDEN, UNAUTHENTICATED, ID_INVALID, QUERY_INVALID, BODY_INVALID, CURSOR_INVALID, PRECONDITION_REQUIRED, PRECONDITION_INVALID, VERSION_CONFLICT, ACCOUNT_*, MAIN_ACCOUNT_*, IDEMPOTENCY_KEY_REQUIRED, IDEMPOTENCY_KEY_INVALID, IDEMPOTENCY_KEY_CONFLICT, JOURNAL_*, ACCOUNT_NOT_POSTABLE, PARTY_*, PARTY_ACCOUNT_MISMATCH, PARTY_ATTRIBUTION_INVALID, JOURNAL_ALREADY_REVERSED, JOURNAL_REVERSAL_NOT_ALLOWED, REVERSAL_NOT_ELIGIBLE, ACCOUNT_HAS_PARTY_BALANCE, ACCOUNT_WITHOUT_PARTY_ROLE, RATE_LIMITED, INTERNAL_ERROR). Every code is explained at `/errors`."
+            "description": "Stable machine code (VALIDATION_FAILED, NOT_FOUND, FORBIDDEN, UNAUTHENTICATED, ID_INVALID, QUERY_INVALID, BODY_INVALID, CURSOR_INVALID, PRECONDITION_REQUIRED, PRECONDITION_INVALID, VERSION_CONFLICT, ACCOUNT_*, MAIN_ACCOUNT_*, IDEMPOTENCY_KEY_REQUIRED, IDEMPOTENCY_KEY_INVALID, IDEMPOTENCY_KEY_CONFLICT, EXTERNAL_ID_CONFLICT, JOURNAL_*, ACCOUNT_NOT_POSTABLE, PARTY_*, PARTY_ACCOUNT_MISMATCH, PARTY_ATTRIBUTION_INVALID, JOURNAL_ALREADY_REVERSED, JOURNAL_REVERSAL_NOT_ALLOWED, REVERSAL_NOT_ELIGIBLE, ACCOUNT_HAS_PARTY_BALANCE, ACCOUNT_WITHOUT_PARTY_ROLE, RATE_LIMITED, INTERNAL_ERROR). Every code is explained at `/errors`."
           },
           "detail": {
             "type": "string"
@@ -8926,6 +9090,10 @@
             "type": "integer",
             "minimum": 1,
             "description": "On ACCOUNT_CODES_MISSING."
+          },
+          "journal_id": {
+            "$ref": "#/components/schemas/JournalId",
+            "description": "On EXTERNAL_ID_CONFLICT: the journal that already has this external_id."
           }
         },
         "examples": [
