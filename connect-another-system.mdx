@@ -1,0 +1,85 @@
+---
+title: Connect another system
+sidebarTitle: Connect another system
+description: Record each event once, say what caused it, find it again, and keep a copy of a book.
+---
+
+Your booking app, shop or payroll already knows what happened. This page shows how it can post to Brisk without recording anything twice.
+
+The examples use the address, token, book and accounts from the [quickstart](/quickstart). The token also needs the scope `journals:read`. The story is a rental app that records a payment for `booking-123`.
+
+## Record each event once
+
+Send `external_id`, your own id for the event. Send `source` too, to say what caused it.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: payment-request-1" \
+  -d '{
+    "accounting_date": "2026-04-02",
+    "description": "Payment for booking-123",
+    "external_id": "rental-app:booking-123:payment",
+    "source": {"type": "booking", "id": "booking-123"},
+    "lines": [
+      {"account_id": "'$BANK'", "side": "debit", "amount": "500.00"},
+      {"account_id": "'$CAPITAL'", "side": "credit", "amount": "500.00"}
+    ]
+  }' | jq
+```
+
+<Note>
+To keep this short, the payment goes to the quickstart's two accounts. In real books it would go to an income account.
+</Note>
+
+Now send the same event with a new key, as another program might do next month. Change `payment-request-1` to `payment-request-2` and run the command again. The answer is `409` with the code `EXTERNAL_ID_CONFLICT`, and `journal_id` is the journal you already have. Nothing is posted twice.
+
+| | Protects | Use |
+| --- | --- | --- |
+| `Idempotency-Key` | One request that you retry | A new one for every new request |
+| `external_id` | The event, whoever sends it | One for each event, in each book |
+
+<Warning>
+Neither `external_id` nor `source` can be added or changed after posting. An `external_id` stays taken even after its journal is reversed, so a corrected event needs a new one, such as `rental-app:booking-123:payment:2`.
+</Warning>
+
+## Find it again
+
+Many journals can share one `source`. This lists everything about the booking, newest first.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals?source_type=booking&source_id=booking-123" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq '.data'
+```
+
+A reversal keeps the source of the journal it reverses, so it is in this list too. Brisk does not check that the booking exists.
+
+You can also filter by `external_id`, `account_id`, `party_id`, `from` and `to`. A journal must match every filter you send.
+
+## Keep a copy of a book
+
+Journals are numbered 1, 2, 3 and so on, with no gaps, and a posted journal never changes. So a copy only has to ask for what comes after the last number it has.
+
+```bash
+LAST=0
+
+while true; do
+  PAGE=$(curl -sf "$BRISK_URL/api/v1/books/$BOOK/journals?after_number=$LAST&include=lines" \
+    -H "Authorization: Bearer $BRISK_TOKEN") || break
+  [ "$(jq '.data | length' <<< "$PAGE")" -eq 0 ] && break
+
+  jq -c '.data[]' <<< "$PAGE" >> journals.jsonl
+  LAST=$(jq '.data[-1].number' <<< "$PAGE")
+done
+
+echo "Copied up to journal $LAST"
+```
+
+Save `LAST` together with the copy, and start from it next time. An empty list means nothing is new.
+
+- **Use no other filters for a full copy.** Filtered numbers have gaps, so you could not see that one is missing.
+- **A reversal has `reversal_of`**, the id of the journal it undoes. The older journal in your copy does not change.
+- **`include=lines` is optional.** Leave it out if you only need totals.
+
+If a request fails, the loop stops and `LAST` is still right. Run it again later without setting `LAST` back to `0`.
