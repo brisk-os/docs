@@ -1,0 +1,686 @@
+---
+title: Error codes
+description: What each error code means, and what to do about it.
+---
+
+{/* Made by scripts/sync-api.mjs. Change api/errors.yaml in the Brisk source code instead. */}
+
+An error has a `code` for your software and a message for people. Match on the `code`, because messages can change.
+
+## Requests
+
+### BAD_REQUEST
+
+The server could not read the request.
+
+**What to do:** Check the URL, the headers and the body against the reference.
+
+### ID_INVALID
+
+An id in the URL is malformed or belongs to another kind of record. For example, an account id where a book id is expected.
+
+**What to do:** Send the id exactly as the API returned it.
+
+### QUERY_INVALID
+
+A query parameter is unknown, repeated, missing or has a value that is not accepted. `errors` names each one.
+
+**What to do:** Correct the parameters named in `errors`.
+
+### BODY_INVALID
+
+The body is not one JSON object, gives a field twice, or has the character U+0000 in a text.
+
+**What to do:** Send one JSON object, each field once. `detail` says what is wrong and where.
+
+### CURSOR_INVALID
+
+The cursor was changed, or it belongs to another list, filter or order.
+
+**What to do:** Start again without a cursor, and keep the same filters while you follow `next_cursor`.
+
+### VALIDATION_FAILED
+
+One or more fields break a rule. `errors` has one entry per problem, with a pointer to the field.
+
+**What to do:** Correct the fields named in `errors` and send the request again.
+
+### METHOD_NOT_ALLOWED
+
+This address does not support the HTTP method.
+
+**What to do:** Use a method listed for it in the reference.
+
+### PAYLOAD_TOO_LARGE
+
+The body is larger than the server accepts.
+
+**What to do:** Send less in one request.
+
+### UNSUPPORTED_MEDIA_TYPE
+
+The body is not sent as JSON.
+
+**What to do:** Send `Content-Type: application/json`.
+
+### RATE_LIMITED
+
+Too many requests in a short time.
+
+**What to do:** Wait for the number of seconds in `Retry-After`, then continue.
+
+### INTERNAL_ERROR
+
+Something failed on our side.
+
+**What to do:** Try again later. If the operation takes an `Idempotency-Key`, send the same one, so nothing is created twice. If it keeps failing, report the `request_id`.
+
+## Access
+
+### UNAUTHENTICATED
+
+The token is missing, malformed, unknown, revoked or expired.
+
+**What to do:** Send a current token as `Authorization: Bearer <token>`.
+
+### FORBIDDEN
+
+The token can see the record but may not do this. `permission` names what is missing.
+
+**What to do:** Use a token with the scope the reference lists, or ask an administrator for the permission.
+
+### NOT_FOUND
+
+There is no such record, or this token cannot see it. The answer is the same in both cases.
+
+**What to do:** Check the id, and that the token covers this organization or book.
+
+## Retries and simultaneous changes
+
+### IDEMPOTENCY_KEY_REQUIRED
+
+Posting or reversing a journal needs an `Idempotency-Key`, so that a retry never posts twice.
+
+**What to do:** Send a new random key with each journal, and the same key when you retry it.
+
+### IDEMPOTENCY_KEY_INVALID
+
+The `Idempotency-Key` is malformed or was sent more than once.
+
+**What to do:** Send one key of 1 to 64 letters, digits, hyphens or underscores.
+
+### IDEMPOTENCY_KEY_CONFLICT
+
+This key was already used for a different request.
+
+**What to do:** To retry, send exactly the original request. For something new, use a new key.
+
+### PRECONDITION_REQUIRED
+
+A change needs the `If-Match` header, so that nobody's work is overwritten.
+
+**What to do:** Fetch the record and send its `ETag` as `If-Match`.
+
+### PRECONDITION_INVALID
+
+`If-Match` is not one ETag of this record.
+
+**What to do:** Send the `ETag` exactly as you received it, with its quotes.
+
+### VERSION_CONFLICT
+
+Someone changed the record after you fetched it.
+
+**What to do:** Fetch it again, check that your change still makes sense, and retry with the new `ETag`.
+
+### CONFLICT
+
+The request conflicts with the current state of the record.
+
+**What to do:** Fetch the record again and decide from what it says now.
+
+## Accounts
+
+### ACCOUNT_CODE_EXISTS
+
+Another account in the book already uses this code.
+
+**What to do:** Choose another code.
+
+### ACCOUNT_CODE_INVALID
+
+The account code is not in an accepted form.
+
+**What to do:** Correct the code. `errors` says what is accepted.
+
+### ACCOUNT_CODE_REQUIRED
+
+This book requires a code on every posting account.
+
+**What to do:** Give the account a code, or make codes optional in the book's settings.
+
+### ACCOUNT_CODES_MISSING
+
+Codes cannot become mandatory while some accounts have none. `accounts_without_code` says how many.
+
+**What to do:** Give those accounts a code first.
+
+### ACCOUNT_GROUP_CODE
+
+Groups do not have codes. Only posting accounts do.
+
+**What to do:** Leave the code out for a group.
+
+### ACCOUNT_NAME_EXISTS
+
+Another account under the same parent already has this name.
+
+**What to do:** Choose another name or another parent.
+
+### ACCOUNT_NAME_INVALID
+
+The account name is empty, too long or has characters that are not accepted.
+
+**What to do:** Correct the name. `errors` says what is wrong.
+
+### ACCOUNT_INVALID
+
+A journal line has no valid account id.
+
+**What to do:** Send the id of an active posting account of this book.
+
+### ACCOUNT_NOT_POSTABLE
+
+A line uses an account that cannot be posted to: a group, an inactive account, or one that is not in this book.
+
+**What to do:** Use active posting accounts of this book.
+
+### ACCOUNT_PARENT_NOT_FOUND
+
+The parent account does not exist in this book, or cannot be this account's parent.
+
+**What to do:** Use a group of this book as the parent.
+
+### ACCOUNT_PARENT_NOT_GROUP
+
+The parent is a posting account. Only groups hold other accounts.
+
+**What to do:** Choose a group as the parent.
+
+### ACCOUNT_PARENT_INACTIVE
+
+The parent group is inactive.
+
+**What to do:** Activate the group first, or choose another one.
+
+### ACCOUNT_TYPE_MISMATCH
+
+The account's type differs from its parent's type.
+
+**What to do:** Use the parent's type, or a parent of the same type.
+
+### ACCOUNT_PARTY_ROLE_INVALID
+
+This account cannot have the party role. Only asset and liability posting accounts can.
+
+**What to do:** Leave `party_role` empty, or use an asset or liability posting account.
+
+### ACCOUNT_PARTY_ROLE_IN_USE
+
+The account already has journal lines, so its party role can no longer change.
+
+**What to do:** Create another account with the role you need.
+
+### ACCOUNT_WITHOUT_PARTY_ROLE
+
+This report needs an account whose lines name a customer or supplier.
+
+**What to do:** Use an account that has a `party_role`.
+
+### ACCOUNT_DEFAULT_PROTECTED
+
+This is the book's default receivable or payable account.
+
+**What to do:** Choose another default in the book's settings, or clear it, then try again.
+
+### ACCOUNT_HAS_PARTIES
+
+The account is the main account of one or more parties, so this change is not possible.
+
+**What to do:** Reassign those parties to another account first.
+
+### ACCOUNT_HAS_ACTIVE_PARTIES
+
+The account is the main account of active parties, so it cannot be deactivated.
+
+**What to do:** Reassign or deactivate those parties first.
+
+### ACCOUNT_HAS_PARTY_BALANCE
+
+A customer or supplier still has a balance on this account.
+
+**What to do:** Settle or move the balance first.
+
+## Customers and suppliers
+
+### PARTY_EXISTS
+
+The contact already has this role in the book. An inactive party counts too.
+
+**What to do:** Use the existing party. Reactivate it if it is inactive.
+
+### PARTY_HAS_BALANCE
+
+The party still has a balance on at least one account.
+
+**What to do:** Bring the balance on each account to zero first.
+
+### PARTY_INACTIVE
+
+The party is inactive.
+
+**What to do:** Reactivate the party, or use another one.
+
+### PARTY_INVALID
+
+A journal line has a malformed `party_id`.
+
+**What to do:** Send the id exactly as the API returned it.
+
+### PARTY_ATTRIBUTION_INVALID
+
+One or more lines name the wrong party, or none where one is needed. `errors` has a code for each line. Nothing was posted.
+
+**What to do:** Correct the lines named in `errors`.
+
+### PARTY_REQUIRED
+
+The line's account needs a customer or supplier.
+
+**What to do:** Add the `party_id`.
+
+### PARTY_NOT_ALLOWED
+
+The line names a party, but its account does not take one.
+
+**What to do:** Remove the `party_id`, or use an account that has a `party_role`.
+
+### PARTY_UNAVAILABLE
+
+There is no such party in this book.
+
+**What to do:** Check the id, and that the party belongs to this book.
+
+### PARTY_ROLE_MISMATCH
+
+The party has the wrong role for the account. For example, a supplier on a customer account.
+
+**What to do:** Use a party with the role the account asks for.
+
+### PARTY_ACCOUNT_MISMATCH
+
+The line uses a main account that is not assigned to this party.
+
+**What to do:** Use the party's `main_account_id`.
+
+### MAIN_ACCOUNT_DEFAULT_MISSING
+
+No main account was given, and the book has no default for this role.
+
+**What to do:** Send `main_account_id`, or set the default in the book's settings.
+
+### MAIN_ACCOUNT_NOT_FOUND
+
+The main account does not exist in this book.
+
+**What to do:** Use an account of this book.
+
+### MAIN_ACCOUNT_MISMATCH
+
+The account cannot be the main account for this role.
+
+**What to do:** Use an asset account with role `customer` for a customer, or a liability account with role `supplier` for a supplier.
+
+### MAIN_ACCOUNT_INACTIVE
+
+The main account is inactive.
+
+**What to do:** Activate the account, or choose another one.
+
+## Journals
+
+### JOURNAL_UNBALANCED
+
+Total debits and total credits differ.
+
+**What to do:** Correct the amounts so that both sides are equal.
+
+### JOURNAL_NEEDS_BOTH_SIDES
+
+All lines are on the same side.
+
+**What to do:** Include at least one debit line and one credit line.
+
+### JOURNAL_TOTAL_TOO_LARGE
+
+The journal's total is larger than one journal can hold.
+
+**What to do:** Split it into several journals.
+
+### JOURNAL_NUMBERS_EXHAUSTED
+
+The book has used every journal number.
+
+**What to do:** Contact support. Trying again does not help.
+
+### JOURNAL_ALREADY_REVERSED
+
+This journal has already been reversed. A journal is reversed once.
+
+**What to do:** Use the existing reversal, shown in `reversed_by`.
+
+### JOURNAL_REVERSAL_NOT_ALLOWED
+
+This journal is itself a reversal, and a reversal cannot be reversed.
+
+**What to do:** Post a new journal instead.
+
+### REVERSAL_NOT_ELIGIBLE
+
+An account or party of the original can no longer be posted to. `original_lines` names the lines.
+
+**What to do:** Make those accounts and parties usable again, or post a correcting journal.
+
+### REVERSAL_DATE_BEFORE_ORIGINAL
+
+The reversal is dated before the original journal.
+
+**What to do:** Use the original's date or a later one.
+
+### REASON_REQUIRED
+
+A reversal needs a reason.
+
+**What to do:** Say why the journal is reversed.
+
+### REASON_TOO_LONG
+
+The reason is too long.
+
+**What to do:** Shorten it. `errors` gives the limit.
+
+### LINES_TOO_FEW
+
+A journal needs at least two lines.
+
+**What to do:** Add the missing lines.
+
+### LINES_TOO_MANY
+
+The journal has more lines than one journal can hold.
+
+**What to do:** Split it into several balanced journals.
+
+### LINE_DESCRIPTION_TOO_LONG
+
+A line's description is too long.
+
+**What to do:** Shorten it. `errors` gives the limit.
+
+### DESCRIPTION_TOO_LONG
+
+The journal's description is too long.
+
+**What to do:** Shorten it. `errors` gives the limit.
+
+### REFERENCE_TOO_LONG
+
+The journal's reference is too long.
+
+**What to do:** Shorten it. `errors` gives the limit.
+
+### SIDE_INVALID
+
+A line's side is not one of the two sides.
+
+**What to do:** Use `debit` or `credit`.
+
+### AMOUNT_MALFORMED
+
+The amount is not a decimal number in a string.
+
+**What to do:** Send a string such as `"1500.00"`, without separators or a currency sign.
+
+### AMOUNT_NOT_POSITIVE
+
+The amount is zero or negative.
+
+**What to do:** Send an amount above zero, and use `side` for the direction.
+
+### AMOUNT_SCALE
+
+The amount has more decimals than the book's currency.
+
+**What to do:** Round it to the currency's decimals.
+
+### AMOUNT_TOO_LARGE
+
+The amount is larger than one line can hold.
+
+**What to do:** Check the amount, or split it.
+
+## Dates
+
+### DATE_REQUIRED
+
+A date is missing.
+
+**What to do:** Send it as `YYYY-MM-DD`.
+
+### DATE_INVALID
+
+This is not a real calendar date in the form `YYYY-MM-DD`.
+
+**What to do:** Correct the date.
+
+### DATE_OUT_OF_RANGE
+
+The date is outside the years Brisk accepts.
+
+**What to do:** Use a date from 2000 to 2099.
+
+### RANGE_INVALID
+
+The end date is before the start date.
+
+**What to do:** Swap or correct the dates.
+
+## Contacts
+
+### CONTACT_CODE_EXISTS
+
+A contact in the organization already uses this code. A code stays reserved when its contact is inactive.
+
+**What to do:** Choose another code.
+
+### CONTACT_CODE_REQUIRED
+
+This organization requires a code on every contact.
+
+**What to do:** Send a `code`.
+
+### CONTACT_CODES_MISSING
+
+Codes cannot become mandatory while some contacts have none.
+
+**What to do:** Give those contacts a code first.
+
+### CONTACT_INACTIVE
+
+The contact is inactive, so nothing can be added to it.
+
+**What to do:** Reactivate the contact first.
+
+### CONTACT_KIND_IMMUTABLE
+
+A contact cannot change between person and organization.
+
+**What to do:** Create a new contact of the other kind.
+
+### CONTACT_HAS_ACTIVE_DEPENDENCIES
+
+Something still uses the contact, such as an active customer or supplier.
+
+**What to do:** Deactivate what uses it first.
+
+### CONTACT_STATE_CONFLICT
+
+The record is already in that state, or its state does not allow this.
+
+**What to do:** Fetch the record again and check whether it is still active.
+
+### ADDRESS_EMPTY
+
+The address has only a country.
+
+**What to do:** Add at least one more part, such as a street, a city or a postal code.
+
+### PURPOSE_DUPLICATE
+
+The same purpose is listed twice.
+
+**What to do:** List each purpose once.
+
+### PURPOSE_UNKNOWN
+
+The purpose is not one Brisk knows.
+
+**What to do:** Use a purpose listed in the reference.
+
+### DEFAULT_CONFLICT
+
+Another default was chosen for the same purpose at the same moment.
+
+**What to do:** Fetch the list again and retry.
+
+### ASSOCIATION_EXISTS
+
+The two contacts are already linked in this way.
+
+**What to do:** Use the existing association.
+
+### ASSOCIATION_SELF
+
+A contact cannot be linked to itself.
+
+**What to do:** Choose another contact.
+
+### ASSOCIATION_UNSUPPORTED
+
+These two kinds of contact cannot be linked in this way.
+
+**What to do:** Check in the reference which kinds the association links.
+
+## Fields and parameters
+
+### FIELD_REQUIRED
+
+A field that must be sent is missing.
+
+**What to do:** Add the field.
+
+### FIELD_UNKNOWN
+
+The API does not know this field. Nothing is ignored silently.
+
+**What to do:** Check the spelling, or remove the field.
+
+### FIELD_TYPE
+
+The field has the wrong JSON type. For example, a number where a string is expected.
+
+**What to do:** Use the type in the reference.
+
+### FIELD_INVALID
+
+The value is not accepted for this field.
+
+**What to do:** Use a value the reference lists.
+
+### FIELD_BLANK
+
+The field is empty or has only spaces.
+
+**What to do:** Give it a value.
+
+### FIELD_TOO_LONG
+
+The value is too long.
+
+**What to do:** Shorten it.
+
+### FIELD_CONTROL_CHARACTERS
+
+The value has invisible control characters.
+
+**What to do:** Remove them.
+
+### FIELD_FORMAT
+
+The value does not have the expected form.
+
+**What to do:** Use the form shown in the reference.
+
+### FIELD_CHECKSUM
+
+The value's check digit is wrong, which usually means a typing mistake.
+
+**What to do:** Compare the value with its source.
+
+### FIELD_DATE_ORDER
+
+The end date is before the start date.
+
+**What to do:** Correct the dates.
+
+### FIELD_UNSUPPORTED
+
+The value is well formed, but Brisk does not support it.
+
+**What to do:** Use a value the reference lists.
+
+### FIELD_IMMUTABLE
+
+This field cannot be changed.
+
+**What to do:** Leave it out of the request.
+
+### FIELD_CONFLICT
+
+Two fields that exclude each other were both sent.
+
+**What to do:** Send only one of them.
+
+### PARAMETER_REQUIRED
+
+A query parameter that must be sent is missing.
+
+**What to do:** Add the parameter.
+
+### PARAMETER_UNKNOWN
+
+The API does not know this query parameter.
+
+**What to do:** Check the spelling, or remove it.
+
+### PARAMETER_REPEATED
+
+A query parameter was sent more than once.
+
+**What to do:** Send it once.
+
+### PARAMETER_INVALID
+
+The value is not accepted for this query parameter.
+
+**What to do:** Use a value the reference lists.

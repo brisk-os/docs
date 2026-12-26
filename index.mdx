@@ -1,0 +1,33 @@
+---
+title: Brisk API
+sidebarTitle: Introduction
+description: Post journals to a double-entry ledger, and read reports you can trace to every line.
+---
+
+<Note>
+**The API is not open yet.** These pages describe what we are building, and it can still change without notice.
+</Note>
+
+Brisk keeps the books of a business. With the API you can add accounts, post journals and read reports from your own software.
+
+## Three things you can rely on
+
+- **A posted journal never changes.** You correct a mistake with a second journal that reverses the first.
+- **Amounts are exact.** They are sent as text, such as `"1500.00"`, so nothing is rounded on the way.
+- **Retrying a journal is safe.** Send the same `Idempotency-Key` again, and the journal is posted only once.
+
+## The words we use
+
+| Word | What it means |
+| --- | --- |
+| Organization | A business, or a group of businesses, using Brisk. |
+| Book | One complete set of accounts, in one currency. |
+| Account | A named place where amounts add up, such as Bank or Rent. |
+| Journal | One business event, written as two or more lines. |
+| Debit and credit | The two sides of a journal. Their totals must be equal. |
+| Contact | A person or company you deal with. |
+| Party | A contact acting as a customer or a supplier in one book. |
+
+## Next
+
+Follow the [quickstart](/quickstart) to post your first journal, or open the [API reference](/reference/overview).

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://holocron.so/docs.json",
+  "name": "Brisk Docs",
+  "description": "Developer documentation for the Brisk accounting API.",
+  "logo": { "light": "/logo-light.svg", "dark": "/logo-dark.svg" },
+  "favicon": "/favicon.svg",
+  "colors": { "primary": "#0A4FB5", "light": "#8FD0FF", "dark": "#0A4FB5" },
+  "fonts": { "family": "Geist" },
+  "assistant": { "enabled": false },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Developers",
+        "groups": [
+          { "group": "Start", "pages": ["index", "quickstart"] },
+          { "group": "Look up", "pages": ["errors"] }
+        ]
+      },
+      { "tab": "API reference", "openapi": "openapi.json", "base": "reference" }
+    ]
+  }
+}

@@ -1,0 +1,104 @@
+---
+title: Post your first journal
+sidebarTitle: Quickstart
+description: Create two accounts, post a journal, and see it in the trial balance.
+---
+
+You need [`jq`](https://jqlang.org) and a Brisk access token. A token is made in Brisk, on your organization's API credentials page. For this page it needs these scopes: `books:read`, `accounts:write`, `journals:write` and `reports:read`.
+
+<Warning>
+A posted journal cannot be deleted. Use a test book, not real accounts.
+</Warning>
+
+<Steps>
+<Step title="Set your address and token">
+
+Use the web address where you open Brisk.
+
+```bash
+export BRISK_URL="https://your-brisk-address"
+export BRISK_TOKEN="your-token"
+```
+
+</Step>
+<Step title="Find your book">
+
+This call shows which books your token can reach. The command keeps the id of the first one.
+
+```bash
+export BOOK=$(curl -s "$BRISK_URL/api/v1/me" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq -r '.data.books[0].id')
+
+echo $BOOK
+```
+
+You should see an id that starts with `book_`.
+
+</Step>
+<Step title="Create two accounts">
+
+The owner is going to put money into the business. That needs an account for the bank, and one for what the owner has put in.
+
+```bash
+export BANK=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "posting", "account_type": "asset", "name": "Bank"}' | jq -r '.data.id')
+
+export CAPITAL=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "posting", "account_type": "equity", "name": "Owner capital"}' | jq -r '.data.id')
+
+echo $BANK $CAPITAL
+```
+
+Both ids start with `acct_`. If you see `null`, the book may require account codes: add a `"code"` of your own to each account.
+
+</Step>
+<Step title="Post the journal">
+
+The bank gains 1,000, so it is debited. The owner's capital is credited with the same amount.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: my-first-journal" \
+  -d '{
+    "accounting_date": "2026-04-01",
+    "description": "Owner puts money into the business",
+    "lines": [
+      {"account_id": "'$BANK'", "side": "debit", "amount": "1000.00"},
+      {"account_id": "'$CAPITAL'", "side": "credit", "amount": "1000.00"}
+    ]
+  }' | jq
+```
+
+The answer has the journal's id, its number and its lines.
+
+</Step>
+<Step title="Send it again">
+
+Run the same command once more. You get the same journal back, and nothing is posted twice. The `Idempotency-Key` is how Brisk knows it is the same request.
+
+Use a new key for every new journal.
+
+</Step>
+<Step title="See it in the trial balance">
+
+The trial balance lists what every account holds on a date.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/reports/trial-balance?as_of=2026-12-31" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq '.data'
+```
+
+In a new book, `total_debit` and `total_credit` are both `1000.00`, and `is_balanced` is `true`.
+
+</Step>
+</Steps>
+
+## If something goes wrong
+
+Every error has a `code` and tells you what to fix. Look it up in [error codes](/errors).
