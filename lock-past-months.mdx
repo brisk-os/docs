@@ -1,0 +1,122 @@
+---
+title: Lock past months
+sidebarTitle: Lock past months
+description: Stop new journals in a month you have finished, correct a mistake in it, and see who changed the lock.
+---
+
+Once you have checked a month, or reported it, its figures should not change by accident. Lock the book through the last day of that month, and nothing can be posted on that day or before it.
+
+The examples continue from the [quickstart](/quickstart) and use its address, token, book and accounts. The token also needs the scopes `settings:read`, `periods:lock`, `periods:unlock` and `journals:reverse`.
+
+## Lock April
+
+A book has one lock date, `locked_through`. First read it, and keep its `ETag`. Brisk uses the `ETag` to notice if someone else changes the lock before you do.
+
+```bash
+ETAG=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/period-lock" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -o /dev/null -w '%header{etag}')
+
+echo $ETAG
+```
+
+Then send the date and a reason.
+
+```bash
+curl -s -X PUT "$BRISK_URL/api/v1/books/$BOOK/period-lock" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "If-Match: $ETAG" \
+  -d '{"locked_through": "2026-04-30", "reason": "April reviewed"}' | jq
+```
+
+April is now locked, and so is everything before it. The date cannot be later than today in UTC.
+
+If you get `412`, someone changed the lock after you read it. Read it again, then decide whether your change is still right.
+
+## Post into the locked month
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: late-journal" \
+  -d '{
+    "accounting_date": "2026-04-28",
+    "description": "Forgotten in April",
+    "lines": [
+      {"account_id": "'$BANK'", "side": "debit", "amount": "50.00"},
+      {"account_id": "'$CAPITAL'", "side": "credit", "amount": "50.00"}
+    ]
+  }' | jq
+```
+
+The answer is `409` with the code `PERIOD_LOCKED`, and `locked_through` is the lock date. Nothing is posted.
+
+<Note>
+**If your software posts journals, be ready for this answer.** Do not keep retrying: use a later date, or tell someone. Retrying a journal that was posted before the lock is still safe. The same `Idempotency-Key` and body return that journal.
+</Note>
+
+## Correct a mistake
+
+A journal in a locked month can still be reversed. Give the reversal a date after the lock. This one reverses the journal from the quickstart.
+
+```bash
+JOURNAL=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: my-first-journal" \
+  -d '{
+    "accounting_date": "2026-04-01",
+    "description": "Owner puts money into the business",
+    "lines": [
+      {"account_id": "'$BANK'", "side": "debit", "amount": "1000.00"},
+      {"account_id": "'$CAPITAL'", "side": "credit", "amount": "1000.00"}
+    ]
+  }' | jq -r '.data.id')
+
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals/$JOURNAL/reversals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: undo-my-first-journal" \
+  -d '{"accounting_date": "2026-05-01", "reason": "Wrong amount"}' | jq
+```
+
+The first command is a retry with the quickstart's key, so it returns the old journal even though April is locked.
+
+April's figures stay as they were. May shows the reversal. Post the correct journal in May too.
+
+## Unlock
+
+Sometimes the month itself must be right. Move the date back, post what is missing, then lock the month again.
+
+```bash
+ETAG=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/period-lock" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -o /dev/null -w '%header{etag}')
+
+curl -s -X PUT "$BRISK_URL/api/v1/books/$BOOK/period-lock" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "If-Match: $ETAG" \
+  -d '{"locked_through": "2026-03-31", "reason": "A bill for April arrived late"}' | jq
+```
+
+April is open again, and March is still locked. Send `null` as the date to unlock everything.
+
+Unlocking needs a permission of its own, and a token can never do more than its owner.
+
+| Role | Lock | Unlock |
+| --- | --- | --- |
+| Owner, Manager | Yes | Yes |
+| Accountant | Yes | No |
+| Viewer | No | No |
+
+## See who changed the lock
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/period-lock/changes" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq '.data'
+```
+
+The newest change comes first. Each one shows the date before, the date after, the reason, who made it and when. Nobody can edit or delete a change.

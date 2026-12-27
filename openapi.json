@@ -35,6 +35,10 @@
       "description": "Whether account codes are mandatory in a book, and the main accounts its new customers and suppliers get by default."
     },
     {
+      "name": "Period lock",
+      "description": "The date through which a book is locked, so that nobody posts into a month that is finished."
+    },
+    {
       "name": "Parties",
       "description": "A contact's customer or supplier in one book, with its explicit main account. Needs a token holding parties scopes plus an organization scope for contacts (contacts:read to activate an existing contact or reactivate, contacts:write to create one inline). Lifecycle commands use ETag and If-Match."
     },
@@ -82,7 +86,8 @@
       "name": "Chart of accounts",
       "tags": [
         "Accounts",
-        "Book settings"
+        "Book settings",
+        "Period lock"
       ]
     },
     {
@@ -1316,6 +1321,267 @@
         }
       }
     },
+    "/api/v1/books/{book_id}/period-lock": {
+      "get": {
+        "operationId": "getPeriodLock",
+        "tags": [
+          "Period lock"
+        ],
+        "summary": "Get the lock date",
+        "description": "Shows the date through which the book is locked. No journal can be posted on that date or before it. null means nothing is locked.\n\nRequires settings:read. Token scope: settings:read.\n",
+        "x-permission": "settings:read",
+        "x-token-scope": "settings:read",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lock.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodLockResponse"
+                },
+                "examples": {
+                  "locked": {
+                    "value": {
+                      "data": {
+                        "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                        "locked_through": "2026-11-30",
+                        "version": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updatePeriodLock",
+        "tags": [
+          "Period lock"
+        ],
+        "summary": "Lock past months, or unlock them",
+        "description": "Locks the book through a date, such as the last day of a month you have checked. Everything up to and including that date is locked. After that, a journal\nor a reversal with such a date is refused with 409 PERIOD_LOCKED. A mistake in a locked month is reversed with a later date.\n\nSend the date and a reason. Every change is kept, with who made it and when.\n\nA posting that has already started is finished first. Then the lock is set, so nothing slips in between.\n\nThe date cannot be later than today in UTC (422 PERIOD_LOCK_IN_FUTURE).\n\nAn earlier date unlocks the months after it, and null unlocks everything. That needs periods:unlock instead of periods:lock.\nNeither permission includes the other. A 403 names the one that is missing.\nThe date it already has changes nothing and is not added to the history. Either of the two permissions is enough for it.\n\nSend the ETag you got in If-Match. If someone changed the lock since, the answer is 412 VERSION_CONFLICT.\nRequires periods:lock to lock (token scope: periods:lock), or periods:unlock to unlock (token scope: periods:unlock).\n",
+        "x-permission": "periods:lock",
+        "x-token-scope": "periods:lock",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodLockUpdate"
+              },
+              "examples": {
+                "november": {
+                  "value": {
+                    "locked_through": "2026-11-30",
+                    "reason": "November reviewed"
+                  }
+                },
+                "unlock": {
+                  "value": {
+                    "locked_through": "2026-10-31",
+                    "reason": "Supplier bill for November arrived late"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The lock as it now stands.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodLockResponse"
+                },
+                "examples": {
+                  "locked": {
+                    "value": {
+                      "data": {
+                        "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                        "locked_through": "2026-11-30",
+                        "version": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{book_id}/period-lock/changes": {
+      "get": {
+        "operationId": "listPeriodLockChanges",
+        "tags": [
+          "Period lock"
+        ],
+        "summary": "List every change of the lock",
+        "description": "Shows who changed the lock date, when, from which date, to which date and why. Newest first. Nobody can change or delete an entry.\n\nRequires settings:read. Token scope: settings:read.\n",
+        "x-permission": "settings:read",
+        "x-token-scope": "settings:read",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, 1 to 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The next_cursor of the previous page, unchanged. Omit for the first page.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of changes. Empty when the book was never locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodLockChangeList"
+                },
+                "examples": {
+                  "unlocked": {
+                    "value": {
+                      "data": [
+                        {
+                          "version": 3,
+                          "previous_locked_through": "2026-11-30",
+                          "locked_through": "2026-10-31",
+                          "reason": "Supplier bill for November arrived late",
+                          "changed_by": "user_01h455vb4pex5vsknk084sn02r",
+                          "changed_at": "2026-12-08T10:15:00.000000Z"
+                        },
+                        {
+                          "version": 2,
+                          "previous_locked_through": null,
+                          "locked_through": "2026-11-30",
+                          "reason": "November reviewed",
+                          "changed_by": "user_01h455vb4pex5vsknk084sn02q",
+                          "changed_at": "2026-12-02T09:00:00.000000Z"
+                        }
+                      ],
+                      "meta": {
+                        "has_more": false,
+                        "next_cursor": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/v1/books/{book_id}/parties": {
       "get": {
         "operationId": "listParties",
@@ -2122,7 +2388,7 @@
           "Journals"
         ],
         "summary": "Post a journal",
-        "description": "Posts one journal with 2 to 5000 lines, or nothing. Total debits must equal total credits, and every account must be an active posting account of this book.\nAmounts are positive decimal strings, no finer than the book's currency allows. A broken rule is 422, with a pointer such as /lines/1/amount.\n\n**Safe to retry.** Send an Idempotency-Key. The same key with the same journal returns the first answer again.\n\n**Never twice.** Send external_id, your own id for the event. The key protects one request that is retried; external_id protects the event, even if another program\nsends it later. A used one is 409 EXTERNAL_ID_CONFLICT, and journal_id is the first journal. It stays taken after a reversal, so a corrected event needs a new one.\n\n**What caused it.** Send source, a type and an id, such as a booking and its number. Many journals can share one. Brisk stores it but does not check that it exists.\n\nexternal_id and source can never be added or changed later.\n\n**Customers and suppliers.** An account with a party_role needs a party_id on every line: an active customer or supplier of this book. Any other account takes none.\nWhat a customer owes, and what a supplier is owed, can only be posted to that party's main account. Deposits and advances can be on any account of the role.\nOne bad line refuses the whole journal with 422 PARTY_ATTRIBUTION_INVALID, and a code for each line at /lines/<n>/party_id. A party of another book looks like\none that does not exist.\n\nA refused journal uses no number, and its Idempotency-Key can be used again.\nRequires journals:post. Token scope: journals:write. Naming a party needs no other permission.\n",
+        "description": "Posts one journal with 2 to 5000 lines, or nothing. Total debits must equal total credits, and every account must be an active posting account of this book.\nAmounts are positive decimal strings, no finer than the book's currency allows. A broken rule is 422, with a pointer such as /lines/1/amount.\n\n**Safe to retry.** Send an Idempotency-Key. The same key with the same journal returns the first answer again.\n\n**Never twice.** Send external_id, your own id for the event. The key protects one request that is retried; external_id protects the event, even if another program\nsends it later. A used one is 409 EXTERNAL_ID_CONFLICT, and journal_id is the first journal. It stays taken after a reversal, so a corrected event needs a new one.\n\n**What caused it.** Send source, a type and an id, such as a booking and its number. Many journals can share one. Brisk stores it but does not check that it exists.\n\nexternal_id and source can never be added or changed later.\n\n**Customers and suppliers.** An account with a party_role needs a party_id on every line: an active customer or supplier of this book. Any other account takes none.\nWhat a customer owes, and what a supplier is owed, can only be posted to that party's main account. Deposits and advances can be on any account of the role.\nOne bad line refuses the whole journal with 422 PARTY_ATTRIBUTION_INVALID, and a code for each line at /lines/<n>/party_id. A party of another book looks like\none that does not exist.\n\nA date in a locked month is refused with 409 PERIOD_LOCKED, and locked_through says which dates are locked. An event that was already posted still gets its usual answer.\n\nA refused journal uses no number, and its Idempotency-Key can be used again.\nRequires journals:post. Token scope: journals:write. Naming a party needs no other permission.\n",
         "x-permission": "journals:post",
         "x-token-scope": "journals:write",
         "security": [
@@ -2358,7 +2624,7 @@
           "Journals"
         ],
         "summary": "Reverse a journal",
-        "description": "Undoes a posted journal with a new one: the same accounts, parties and amounts, with debit and credit swapped. You send only the date and the reason.\nThe new journal has reversal_of, and the original gets reversed_by.\n\nThe reversal keeps the source of the original. It has no external_id: the original keeps its own.\n\nIt is refused when:\n- the journal was already reversed (409 JOURNAL_ALREADY_REVERSED);\n- the journal is itself a reversal (409 JOURNAL_REVERSAL_NOT_ALLOWED);\n- the date is before the original's (422 at /accounting_date);\n- an account or party can no longer be posted to (409 REVERSAL_NOT_ELIGIBLE, with the lines in original_lines).\n\nSend an Idempotency-Key. The same key with the same request returns the same reversal.\nRequires journals:reverse and journals:post. Token scopes: journals:reverse and journals:write.\n",
+        "description": "Undoes a posted journal with a new one: the same accounts, parties and amounts, with debit and credit swapped. You send only the date and the reason.\nThe new journal has reversal_of, and the original gets reversed_by.\n\nThe reversal keeps the source of the original. It has no external_id: the original keeps its own.\n\nIt is refused when:\n- the journal was already reversed (409 JOURNAL_ALREADY_REVERSED);\n- the journal is itself a reversal (409 JOURNAL_REVERSAL_NOT_ALLOWED);\n- the date is before the original's (422 at /accounting_date);\n- the date is in a locked month (409 PERIOD_LOCKED). The original may be in one;\n- an account or party can no longer be posted to (409 REVERSAL_NOT_ELIGIBLE, with the lines in original_lines).\n\nSend an Idempotency-Key. The same key with the same request returns the same reversal.\nRequires journals:reverse and journals:post. Token scopes: journals:reverse and journals:write.\n",
         "x-permission": "journals:reverse",
         "x-token-scope": "journals:reverse",
         "security": [
@@ -7658,6 +7924,137 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/BookSettings"
+          }
+        }
+      },
+      "PeriodLock": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "book_id",
+          "locked_through",
+          "version"
+        ],
+        "properties": {
+          "book_id": {
+            "$ref": "#/components/schemas/BookId"
+          },
+          "locked_through": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The last locked date. Nothing is posted on it or before it. null when nothing is locked."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Goes up by one with every change."
+          }
+        }
+      },
+      "PeriodLockUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locked_through",
+          "reason"
+        ],
+        "properties": {
+          "locked_through": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The last date to lock, not later than today in UTC. null unlocks everything."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why the lock is changed. It is kept for good."
+          }
+        }
+      },
+      "PeriodLockChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "previous_locked_through",
+          "locked_through",
+          "reason",
+          "changed_by",
+          "changed_at"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 2,
+            "description": "The version of the lock after this change."
+          },
+          "previous_locked_through": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The lock date before. null when nothing was locked."
+          },
+          "locked_through": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The lock date after. null when everything was unlocked."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "changed_by": {
+            "$ref": "#/components/schemas/UserId"
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the change took effect."
+          }
+        }
+      },
+      "PeriodLockChangeList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PeriodLockChange"
+            },
+            "maxItems": 100
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "PeriodLockResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PeriodLock"
           }
         }
       },
