@@ -347,6 +347,104 @@ The main account is inactive.
 
 **What to do:** Activate the account, or choose another one.
 
+## Dimensions
+
+### DIMENSION_NAME_EXISTS
+
+Another dimension of the book has this name. Upper and lower case do not matter, and an inactive dimension keeps its name.
+
+**What to do:** Use the existing dimension, reactivate it, or choose another name.
+
+### DIMENSION_NAME_INVALID
+
+The name of the dimension is empty or longer than 120 characters.
+
+**What to do:** Send a name of 1 to 120 characters.
+
+### DIMENSION_VALUE_NAME_EXISTS
+
+Another value of the dimension has this name. Upper and lower case do not matter, and an inactive value keeps its name.
+
+**What to do:** Use the existing value, reactivate it, or choose another name.
+
+### DIMENSION_VALUE_NAME_INVALID
+
+The name of the value is empty or longer than 120 characters.
+
+**What to do:** Send a name of 1 to 120 characters.
+
+### DIMENSION_VALUE_CODE_EXISTS
+
+Another value of the dimension has this code. Upper and lower case do not matter.
+
+**What to do:** Find the value with `?code=`, or choose another code.
+
+### DIMENSION_VALUE_CODE_INVALID
+
+The code of the value is not in an accepted form.
+
+**What to do:** Send 1 to 64 printable ASCII characters without spaces, or `null` for none.
+
+### DIMENSION_LABELS_INVALID
+
+One or more labels cannot be used. `errors` has a code and a place for each. Nothing was posted.
+
+**What to do:** Correct the labels named in `errors`. The same `Idempotency-Key` can be used again.
+
+### DIMENSION_INVALID
+
+A label has no `dimension_id`, or a malformed one.
+
+**What to do:** Send the id exactly as the API returned it.
+
+### DIMENSION_VALUE_INVALID
+
+A label has no `value_id`, or a malformed one.
+
+**What to do:** Send the id exactly as the API returned it.
+
+### DIMENSION_REPEATED
+
+A line has two labels of the same dimension.
+
+**What to do:** Keep one. To share an amount between two values, post two lines.
+
+### DIMENSIONS_TOO_MANY
+
+A line has more than 10 labels.
+
+**What to do:** Send at most 10 on each line.
+
+### DIMENSION_UNAVAILABLE
+
+The dimension does not exist in this book.
+
+**What to do:** List the dimensions of the book and use one of their ids.
+
+### DIMENSION_INACTIVE
+
+The dimension is deactivated, so new journals cannot use it or its values.
+
+**What to do:** Reactivate it, or leave the label out.
+
+### DIMENSION_VALUE_UNAVAILABLE
+
+The value does not exist in this book.
+
+**What to do:** List the values of the dimension and use one of their ids.
+
+### DIMENSION_VALUE_MISMATCH
+
+The value belongs to another dimension.
+
+**What to do:** Send the value with its own `dimension_id`.
+
+### DIMENSION_VALUE_INACTIVE
+
+The value is deactivated, so new journals cannot use it.
+
+**What to do:** Reactivate it, or use another value.
+
 ## Journals
 
 ### JOURNAL_UNBALANCED

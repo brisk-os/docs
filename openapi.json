@@ -43,6 +43,10 @@
       "description": "A contact's customer or supplier in one book, with its explicit main account. Needs a token holding parties scopes plus an organization scope for contacts (contacts:read to activate an existing contact or reactivate, contacts:write to create one inline). Lifecycle commands use ETag and If-Match."
     },
     {
+      "name": "Dimensions",
+      "description": "The business's own labels for journal lines. A dimension is a kind of label, such as Location; a value is one label of that kind, such as Harbour. Changes use ETag and If-Match."
+    },
+    {
       "name": "Journals",
       "description": "Posting and reading immutable, balanced journals. Posting is idempotent. A line on an account with a party_role carries the customer or supplier it is for."
     },
@@ -94,6 +98,12 @@
       "name": "Parties",
       "tags": [
         "Parties"
+      ]
+    },
+    {
+      "name": "Dimensions",
+      "tags": [
+        "Dimensions"
       ]
     },
     {
@@ -2203,6 +2213,1105 @@
         }
       }
     },
+    "/api/v1/books/{book_id}/dimensions": {
+      "get": {
+        "operationId": "listDimensions",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "List dimensions",
+        "description": "A page of the kinds of label this book has, in the order of their ids, inactive ones included.\nA cursor works only with the filters it came from; only limit may change.\nRequires dimensions:read. Token scope: dimensions:read.\n",
+        "x-permission": "dimensions:read",
+        "x-token-scope": "dimensions:read",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Part of the name, ignoring upper and lower case.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "description": "true: only active ones. false: only inactive ones. Omit for both.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, 1 to 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The next_cursor of the previous page, unchanged. Omit for the first page.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of dimensions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionList"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": [
+                        {
+                          "id": "dim_01h455vb4pex5vsknk084sn5a0",
+                          "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                          "name": "Location",
+                          "is_active": true,
+                          "version": 1
+                        }
+                      ],
+                      "meta": {
+                        "has_more": false,
+                        "next_cursor": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createDimension",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "Create a dimension",
+        "description": "A dimension is a kind of label for journal lines, such as Location. Brisk has none built in.\nThe name is unique in the book, ignoring upper and lower case (409 DIMENSION_NAME_EXISTS). An inactive dimension keeps its name.\nRequires dimensions:create. Token scope: dimensions:write.\n",
+        "x-permission": "dimensions:create",
+        "x-token-scope": "dimensions:write",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DimensionCreate"
+              },
+              "examples": {
+                "location": {
+                  "value": {
+                    "name": "Location"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionResponse"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": {
+                        "id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                        "name": "Location",
+                        "is_active": true,
+                        "version": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{book_id}/dimensions/{dimension_id}": {
+      "get": {
+        "operationId": "getDimension",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "Get a dimension",
+        "description": "Journals name a dimension by its id. Read its present name here.\nRequires dimensions:read. Token scope: dimensions:read.\n",
+        "x-permission": "dimensions:read",
+        "x-token-scope": "dimensions:read",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The dimension.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionResponse"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": {
+                        "id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                        "name": "Location",
+                        "is_active": true,
+                        "version": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateDimension",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "Rename a dimension",
+        "description": "The id stays, so journals already posted show the new name. Nothing else can change here: is_active has its own requests.\nRequires dimensions:update. Token scope: dimensions:write.\n",
+        "x-permission": "dimensions:update",
+        "x-token-scope": "dimensions:write",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DimensionUpdate"
+              },
+              "examples": {
+                "rename": {
+                  "value": {
+                    "name": "Place"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The dimension as it now stands.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionResponse"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": {
+                        "id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                        "name": "Place",
+                        "is_active": true,
+                        "version": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{book_id}/dimensions/{dimension_id}/deactivate": {
+      "post": {
+        "operationId": "deactivateDimension",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "Stop new use of a dimension",
+        "description": "New journals can no longer use it or any of its values. The values stay as they are. Journals already posted keep their labels, and can still be reversed.\nDeactivating an inactive dimension changes nothing.\nRequires dimensions:deactivate. Token scope: dimensions:write.\n",
+        "x-permission": "dimensions:deactivate",
+        "x-token-scope": "dimensions:write",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The dimension as it now stands.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionResponse"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": {
+                        "id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                        "name": "Location",
+                        "is_active": false,
+                        "version": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{book_id}/dimensions/{dimension_id}/reactivate": {
+      "post": {
+        "operationId": "reactivateDimension",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "Allow new use of a dimension again",
+        "description": "Reactivating an active dimension changes nothing.\nRequires dimensions:reactivate. Token scope: dimensions:write.\n",
+        "x-permission": "dimensions:reactivate",
+        "x-token-scope": "dimensions:write",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The dimension as it now stands.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionResponse"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": {
+                        "id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                        "name": "Location",
+                        "is_active": true,
+                        "version": 3
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{book_id}/dimensions/{dimension_id}/values": {
+      "get": {
+        "operationId": "listDimensionValues",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "List the values of a dimension",
+        "description": "A page of values in the order of their ids, inactive ones included. There is no limit on how many a dimension has.\nTo find a value by the id your own system uses, send code.\nA cursor works only with the dimension and the filters it came from; only limit may change.\nRequires dimensions:read. Token scope: dimensions:read.\n",
+        "x-permission": "dimensions:read",
+        "x-token-scope": "dimensions:read",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionId"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Part of the name or the code, ignoring upper and lower case.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "description": "true: only active ones. false: only inactive ones. Omit for both.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "description": "Only the value with exactly this code, ignoring upper and lower case: none or one.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[!-~]{1,64}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, 1 to 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The next_cursor of the previous page, unchanged. Omit for the first page.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionValueList"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": [
+                        {
+                          "id": "dimval_01h455vb4pex5vsknk084sn6a2",
+                          "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                          "name": "Harbour",
+                          "code": "HRB-2",
+                          "is_active": true,
+                          "version": 1
+                        }
+                      ],
+                      "meta": {
+                        "has_more": false,
+                        "next_cursor": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createDimensionValue",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "Create a value",
+        "description": "A value is one label of the dimension, such as Harbour. It belongs to that dimension for good.\nIts name is unique in the dimension, and so is its code, both ignoring upper and lower case (409 DIMENSION_VALUE_NAME_EXISTS, DIMENSION_VALUE_CODE_EXISTS). An inactive value keeps both.\nAn inactive dimension takes new values too. They can be used once it is active again.\nRequires dimensions:create. Token scope: dimensions:write.\n",
+        "x-permission": "dimensions:create",
+        "x-token-scope": "dimensions:write",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DimensionValueCreate"
+              },
+              "examples": {
+                "harbour": {
+                  "value": {
+                    "name": "Harbour",
+                    "code": "HRB-2"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionValueResponse"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": {
+                        "id": "dimval_01h455vb4pex5vsknk084sn6a2",
+                        "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "name": "Harbour",
+                        "code": "HRB-2",
+                        "is_active": true,
+                        "version": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{book_id}/dimensions/{dimension_id}/values/{value_id}": {
+      "get": {
+        "operationId": "getDimensionValue",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "Get a value",
+        "description": "Journals name a value by its id. Read its present name here. A value of another dimension is 404.\nRequires dimensions:read. Token scope: dimensions:read.\n",
+        "x-permission": "dimensions:read",
+        "x-token-scope": "dimensions:read",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionValueId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The value.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionValueResponse"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": {
+                        "id": "dimval_01h455vb4pex5vsknk084sn6a2",
+                        "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "name": "Harbour",
+                        "code": "HRB-2",
+                        "is_active": true,
+                        "version": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateDimensionValue",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "Rename a value, or change its code",
+        "description": "Name and code can change, together or not at all. An omitted field stays as it is; null clears the code.\nThe id stays, so journals already posted show the new name.\nRequires dimensions:update. Token scope: dimensions:write.\n",
+        "x-permission": "dimensions:update",
+        "x-token-scope": "dimensions:write",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionValueId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DimensionValueUpdate"
+              },
+              "examples": {
+                "rename": {
+                  "value": {
+                    "name": "Harbour Quay"
+                  }
+                },
+                "clear-code": {
+                  "value": {
+                    "code": null
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The value as it now stands.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionValueResponse"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": {
+                        "id": "dimval_01h455vb4pex5vsknk084sn6a2",
+                        "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "name": "Harbour Quay",
+                        "code": "HRB-2",
+                        "is_active": true,
+                        "version": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{book_id}/dimensions/{dimension_id}/values/{value_id}/deactivate": {
+      "post": {
+        "operationId": "deactivateDimensionValue",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "Stop new use of a value",
+        "description": "New journals can no longer use it. Journals already posted keep it, and can still be reversed.\nDeactivating an inactive value changes nothing.\nRequires dimensions:deactivate. Token scope: dimensions:write.\n",
+        "x-permission": "dimensions:deactivate",
+        "x-token-scope": "dimensions:write",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionValueId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The value as it now stands.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionValueResponse"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": {
+                        "id": "dimval_01h455vb4pex5vsknk084sn6a2",
+                        "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "name": "Harbour",
+                        "code": "HRB-2",
+                        "is_active": false,
+                        "version": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{book_id}/dimensions/{dimension_id}/values/{value_id}/reactivate": {
+      "post": {
+        "operationId": "reactivateDimensionValue",
+        "tags": [
+          "Dimensions"
+        ],
+        "summary": "Allow new use of a value again",
+        "description": "Reactivating an active value changes nothing. While its dimension is inactive it still cannot be used.\nRequires dimensions:reactivate. Token scope: dimensions:write.\n",
+        "x-permission": "dimensions:reactivate",
+        "x-token-scope": "dimensions:write",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionId"
+          },
+          {
+            "$ref": "#/components/parameters/DimensionValueId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The value as it now stands.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimensionValueResponse"
+                },
+                "examples": {
+                  "typical": {
+                    "value": {
+                      "data": {
+                        "id": "dimval_01h455vb4pex5vsknk084sn6a2",
+                        "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "name": "Harbour",
+                        "code": "HRB-2",
+                        "is_active": true,
+                        "version": 3
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/v1/books/{book_id}/journals": {
       "get": {
         "operationId": "listJournals",
@@ -2210,7 +3319,7 @@
           "Journals"
         ],
         "summary": "List journals, or copy them all",
-        "description": "Lists the journals of a book, newest number first.\n\n**Find journals.** A journal must match every filter you send. account_id and party_id together mean that one line has both. To see everything about one\nbooking, send its source_type and source_id. An id that is not in this book gives an empty list. Percent-encode the values: a + in a query string means a space.\n\n**Keep a copy of a book.** Send after_number with the last number you have, or 0 to start. The oldest number then comes first. Follow next_cursor until has_more\nis false, and start from your last number next time. An empty list means nothing new. Use no filters for a full copy.\n\nThe copy misses nothing. Journal numbers have no gaps, a posted journal never changes, and a book posts one journal at a time: it stays locked until the\nposting is saved. So journal 1043 can never appear after 1044. Filtered numbers do have gaps, so a filtered copy could not see that one is missing.\n\n**Get the lines too.** Send include=lines. A page then stops before the journal that would take it past 5000 lines, but always has at least one journal. It can be\nshorter than limit while has_more is true.\n\nA reversal has reversal_of, so a copy learns that an older journal was reversed. The list does not show reversed_by: it appears on an old journal later, and a copy\nwould miss it.\n\nA cursor works only with the request it came from; only limit may change. Anything else is 400 CURSOR_INVALID.\nRequires journals:read. Token scope: journals:read.\n",
+        "description": "Lists the journals of a book, newest number first.\n\n**Find journals.** A journal must match every filter you send. account_id, party_id and dimension_value_id together mean that one line has them all. To see everything about one\nbooking, send its source_type and source_id. An id that is not in this book gives an empty list. Percent-encode the values: a + in a query string means a space.\n\n**Keep a copy of a book.** Send after_number with the last number you have, or 0 to start. The oldest number then comes first. Follow next_cursor until has_more\nis false, and start from your last number next time. An empty list means nothing new. Use no filters for a full copy.\n\nThe copy misses nothing. Journal numbers have no gaps, a posted journal never changes, and a book posts one journal at a time: it stays locked until the\nposting is saved. So journal 1043 can never appear after 1044. Filtered numbers do have gaps, so a filtered copy could not see that one is missing.\n\n**Get the lines too.** Send include=lines. A page then stops before the journal that would take it past 5000 lines, but always has at least one journal. It can be\nshorter than limit while has_more is true.\n\nA reversal has reversal_of, so a copy learns that an older journal was reversed. The list does not show reversed_by: it appears on an old journal later, and a copy\nwould miss it.\n\nA cursor works only with the request it came from; only limit may change. Anything else is 400 CURSOR_INVALID.\nRequires journals:read. Token scope: journals:read.\n",
         "x-permission": "journals:read",
         "x-token-scope": "journals:read",
         "security": [
@@ -2254,6 +3363,14 @@
             "description": "Only journals with at least one line that names this party. With account_id, the same line must have both. Needs no other permission than journals:read.",
             "schema": {
               "$ref": "#/components/schemas/PartyId"
+            }
+          },
+          {
+            "name": "dimension_value_id",
+            "in": "query",
+            "description": "Only journals with at least one line that has this label. With account_id or party_id, the same line must have both. Needs no other permission than journals:read.",
+            "schema": {
+              "$ref": "#/components/schemas/DimensionValueId"
             }
           },
           {
@@ -2388,7 +3505,7 @@
           "Journals"
         ],
         "summary": "Post a journal",
-        "description": "Posts one journal with 2 to 5000 lines, or nothing. Total debits must equal total credits, and every account must be an active posting account of this book.\nAmounts are positive decimal strings, no finer than the book's currency allows. A broken rule is 422, with a pointer such as /lines/1/amount.\n\n**Safe to retry.** Send an Idempotency-Key. The same key with the same journal returns the first answer again.\n\n**Never twice.** Send external_id, your own id for the event. The key protects one request that is retried; external_id protects the event, even if another program\nsends it later. A used one is 409 EXTERNAL_ID_CONFLICT, and journal_id is the first journal. It stays taken after a reversal, so a corrected event needs a new one.\n\n**What caused it.** Send source, a type and an id, such as a booking and its number. Many journals can share one. Brisk stores it but does not check that it exists.\n\nexternal_id and source can never be added or changed later.\n\n**Customers and suppliers.** An account with a party_role needs a party_id on every line: an active customer or supplier of this book. Any other account takes none.\nWhat a customer owes, and what a supplier is owed, can only be posted to that party's main account. Deposits and advances can be on any account of the role.\nOne bad line refuses the whole journal with 422 PARTY_ATTRIBUTION_INVALID, and a code for each line at /lines/<n>/party_id. A party of another book looks like\none that does not exist.\n\nA date in a locked month is refused with 409 PERIOD_LOCKED, and locked_through says which dates are locked. An event that was already posted still gets its usual answer.\n\nA refused journal uses no number, and its Idempotency-Key can be used again.\nRequires journals:post. Token scope: journals:write. Naming a party needs no other permission.\n",
+        "description": "Posts one journal with 2 to 5000 lines, or nothing. Total debits must equal total credits, and every account must be an active posting account of this book.\nAmounts are positive decimal strings, no finer than the book's currency allows. A broken rule is 422, with a pointer such as /lines/1/amount.\n\n**Safe to retry.** Send an Idempotency-Key. The same key with the same journal returns the first answer again.\n\n**Never twice.** Send external_id, your own id for the event. The key protects one request that is retried; external_id protects the event, even if another program\nsends it later. A used one is 409 EXTERNAL_ID_CONFLICT, and journal_id is the first journal. It stays taken after a reversal, so a corrected event needs a new one.\n\n**What caused it.** Send source, a type and an id, such as a booking and its number. Many journals can share one. Brisk stores it but does not check that it exists.\n\nexternal_id and source can never be added or changed later.\n\n**Customers and suppliers.** An account with a party_role needs a party_id on every line: an active customer or supplier of this book. Any other account takes none.\nWhat a customer owes, and what a supplier is owed, can only be posted to that party's main account. Deposits and advances can be on any account of the role.\nOne bad line refuses the whole journal with 422 PARTY_ATTRIBUTION_INVALID, and a code for each line at /lines/<n>/party_id. A party of another book looks like\none that does not exist.\n\n**Labels.** A line on any account can have up to 10 labels in dimensions, each a dimension of this book and one of its values, both active. A line has at most one\nvalue of each dimension: to share a cost between two, post two lines. Labels never change amounts or accounts. Like the rest of a journal they never change after\nposting; a wrong one is corrected with a reversal and a new journal. One bad label refuses the whole journal with 422 DIMENSION_LABELS_INVALID, and a code for each at\n/lines/<n>/dimensions/<m>. The order of the labels does not matter when a request is sent again with its key.\n\nA date in a locked month is refused with 409 PERIOD_LOCKED, and locked_through says which dates are locked. An event that was already posted still gets its usual answer.\n\nA refused journal uses no number, and its Idempotency-Key can be used again.\nRequires journals:post. Token scope: journals:write. Naming a party or a label needs no other permission.\n",
         "x-permission": "journals:post",
         "x-token-scope": "journals:write",
         "security": [
@@ -2427,7 +3544,13 @@
                         "account_id": "acct_01h455vb4pex5vsknk084sn02q",
                         "side": "debit",
                         "amount": "100000.00",
-                        "description": "Opening bank"
+                        "description": "Opening bank",
+                        "dimensions": [
+                          {
+                            "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                            "value_id": "dimval_01h455vb4pex5vsknk084sn6a2"
+                          }
+                        ]
                       },
                       {
                         "account_id": "acct_01h455vb4pex5vsknk084sn02r",
@@ -2481,7 +3604,13 @@
                             "account_id": "acct_01h455vb4pex5vsknk084sn02q",
                             "description": "Opening bank",
                             "side": "debit",
-                            "amount": "100000.00"
+                            "amount": "100000.00",
+                            "dimensions": [
+                              {
+                                "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                                "value_id": "dimval_01h455vb4pex5vsknk084sn6a2"
+                              }
+                            ]
                           },
                           {
                             "id": "jrnl_01h455vb4pex5vsknk084sn02r",
@@ -2489,7 +3618,8 @@
                             "account_id": "acct_01h455vb4pex5vsknk084sn02r",
                             "description": null,
                             "side": "credit",
-                            "amount": "100000.00"
+                            "amount": "100000.00",
+                            "dimensions": []
                           }
                         ]
                       }
@@ -2581,7 +3711,13 @@
                             "account_id": "acct_01h455vb4pex5vsknk084sn02q",
                             "description": "Opening bank",
                             "side": "debit",
-                            "amount": "100000.00"
+                            "amount": "100000.00",
+                            "dimensions": [
+                              {
+                                "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                                "value_id": "dimval_01h455vb4pex5vsknk084sn6a2"
+                              }
+                            ]
                           },
                           {
                             "id": "jrnl_01h455vb4pex5vsknk084sn02r",
@@ -2589,7 +3725,8 @@
                             "account_id": "acct_01h455vb4pex5vsknk084sn02r",
                             "description": null,
                             "side": "credit",
-                            "amount": "100000.00"
+                            "amount": "100000.00",
+                            "dimensions": []
                           }
                         ]
                       }
@@ -2624,7 +3761,7 @@
           "Journals"
         ],
         "summary": "Reverse a journal",
-        "description": "Undoes a posted journal with a new one: the same accounts, parties and amounts, with debit and credit swapped. You send only the date and the reason.\nThe new journal has reversal_of, and the original gets reversed_by.\n\nThe reversal keeps the source of the original. It has no external_id: the original keeps its own.\n\nIt is refused when:\n- the journal was already reversed (409 JOURNAL_ALREADY_REVERSED);\n- the journal is itself a reversal (409 JOURNAL_REVERSAL_NOT_ALLOWED);\n- the date is before the original's (422 at /accounting_date);\n- the date is in a locked month (409 PERIOD_LOCKED). The original may be in one;\n- an account or party can no longer be posted to (409 REVERSAL_NOT_ELIGIBLE, with the lines in original_lines).\n\nSend an Idempotency-Key. The same key with the same request returns the same reversal.\nRequires journals:reverse and journals:post. Token scopes: journals:reverse and journals:write.\n",
+        "description": "Undoes a posted journal with a new one: the same accounts, parties, labels and amounts, with debit and credit swapped. You send only the date and the reason.\nThe new journal has reversal_of, and the original gets reversed_by.\n\nThe labels are copied also when a dimension or value is inactive by now.\n\nThe reversal keeps the source of the original. It has no external_id: the original keeps its own.\n\nIt is refused when:\n- the journal was already reversed (409 JOURNAL_ALREADY_REVERSED);\n- the journal is itself a reversal (409 JOURNAL_REVERSAL_NOT_ALLOWED);\n- the date is before the original's (422 at /accounting_date);\n- the date is in a locked month (409 PERIOD_LOCKED). The original may be in one;\n- an account or party can no longer be posted to (409 REVERSAL_NOT_ELIGIBLE, with the lines in original_lines).\n\nSend an Idempotency-Key. The same key with the same request returns the same reversal.\nRequires journals:reverse and journals:post. Token scopes: journals:reverse and journals:write.\n",
         "x-permission": "journals:reverse",
         "x-token-scope": "journals:reverse",
         "security": [
@@ -2703,7 +3840,8 @@
                             "account_id": "acct_01h455vb4pex5vsknk084sn02q",
                             "description": null,
                             "side": "credit",
-                            "amount": "100.00"
+                            "amount": "100.00",
+                            "dimensions": []
                           },
                           {
                             "id": "jrnl_01h455vb4pex5vsknk084sn02t",
@@ -2711,7 +3849,8 @@
                             "account_id": "acct_01h455vb4pex5vsknk084sn02r",
                             "description": null,
                             "side": "debit",
-                            "amount": "100.00"
+                            "amount": "100.00",
+                            "dimensions": []
                           }
                         ],
                         "reversal_of": "jrn_01h455vb4pex5vsknk084sn02q"
@@ -2753,7 +3892,7 @@
           "Reports"
         ],
         "summary": "One posting account's ledger over an inclusive accounting-date range",
-        "description": "from and to are required, inclusive accounting dates (2000-2099); a missing, malformed, impossible or reversed range is 400 and is never clamped.\nOpening is everything dated before from; period_debit and period_credit cover the whole range; closing = opening + period_debit - period_credit.\nRows are ordered by accounting_date, journal_number, line_number and carry a running_balance that continues across pages.\nThe first request captures journal_watermark, the highest journal number committed in the book. Every figure of every page of that traversal\ncounts only journals numbered at or below it, so a journal posted meanwhile, even one dated inside or before the range, changes nothing\nuntil a new first request. The cursor is opaque, signed, and bound to the book, account, range, ordering and watermark;\nforged, altered or mismatched cursors are 400 CURSOR_INVALID. Every page is authorized again.\nAccount name and code are current, not historical. Inactive posting accounts keep their history; groups, other books' accounts and unknown accounts are 404.\nRequires ledger:read. Token scope: reports:read. It does not grant journals:read.\n",
+        "description": "from and to are required, inclusive accounting dates (2000-2099); a missing, malformed, impossible or reversed range is 400 and is never clamped.\nOpening is everything dated before from; period_debit and period_credit cover the whole range; closing = opening + period_debit - period_credit.\nRows are ordered by accounting_date, journal_number, line_number and carry a running_balance that continues across pages.\nThe first request captures journal_watermark, the highest journal number committed in the book. Every figure of every page of that traversal\ncounts only journals numbered at or below it, so a journal posted meanwhile, even one dated inside or before the range, changes nothing\nuntil a new first request. The cursor is opaque, signed, and bound to the book, account, range, ordering and watermark;\nforged, altered or mismatched cursors are 400 CURSOR_INVALID. Every page is authorized again.\nAccount name and code are current, not historical. Inactive posting accounts keep their history; groups, other books' accounts and unknown accounts are 404.\n**Trace a number of the split profit and loss.** Send dimension_value_id for the lines with one label, or without_dimension_id for the lines without any label of a dimension.\nEvery figure then counts only the lines that match, the opening and closing balance too. A value or dimension that is not in this book is 404.\nRequires ledger:read. Token scope: reports:read. It does not grant journals:read.\n",
         "x-permission": "ledger:read",
         "x-token-scope": "reports:read",
         "security": [
@@ -2789,6 +3928,22 @@
               "format": "date"
             },
             "example": "2027-03-31"
+          },
+          {
+            "name": "dimension_value_id",
+            "in": "query",
+            "description": "Only lines with this label.",
+            "schema": {
+              "$ref": "#/components/schemas/DimensionValueId"
+            }
+          },
+          {
+            "name": "without_dimension_id",
+            "in": "query",
+            "description": "Only lines without a label of this dimension.",
+            "schema": {
+              "$ref": "#/components/schemas/DimensionId"
+            }
           },
           {
             "name": "limit",
@@ -2855,7 +4010,13 @@
                             "running_balance": {
                               "side": "debit",
                               "amount": "100000.00"
-                            }
+                            },
+                            "dimensions": [
+                              {
+                                "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                                "value_id": "dimval_01h455vb4pex5vsknk084sn6a2"
+                              }
+                            ]
                           }
                         ]
                       },
@@ -3149,6 +4310,266 @@
                       },
                       "meta": {
                         "journal_watermark": 12,
+                        "has_more": false,
+                        "next_cursor": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{book_id}/reports/profit-and-loss-by-dimension": {
+      "get": {
+        "operationId": "getProfitAndLossByDimension",
+        "tags": [
+          "Reports"
+        ],
+        "summary": "The profit and loss split by one dimension, such as the profit of each location",
+        "description": "Splits the normal profit and loss of the same dates by the labels on its lines. The parts always add up to it: the value rows to the totals, and the posting rows\nof one account, over all values, to that account.\nRows with kind value are the parts. The one whose value_id is null is the lines without a label of this dimension, and comes first. The others are in the order of\ntheir ids. Send include=accounts to have each followed by its own profit and loss: the rows of the normal report, with the same signs, groups and order, plus value_id.\nAn account whose amount is zero for a value is left out there, and so is a value without an account to show. Inactive values and dimensions with amounts are shown.\nSend dimension_value_id for one value alone. The totals are then its own. To see the lines behind an amount, send the value to the account's ledger.\nPaged, with no limit on the number of values or accounts. A page can end in the middle of a value; the next one goes on with its accounts and does not repeat its row.\nEvery page of a traversal counts only the journals its first page saw (meta.journal_watermark) and shows the totals of the whole report. Names are the present ones.\nA malformed dimension_id or dimension_value_id is 400 `ID_INVALID`. A missing dimension_id is 400 `QUERY_INVALID`.\nA dimension that is not in this book, or a value that is not in the dimension, is 404.\nRequires trial_balance:read. Token scope: reports:read.\n",
+        "x-permission": "trial_balance:read",
+        "x-token-scope": "reports:read",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "name": "dimension_id",
+            "in": "query",
+            "required": true,
+            "description": "The dimension to split by.",
+            "schema": {
+              "$ref": "#/components/schemas/DimensionId"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "First accounting date (inclusive).",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-04-01"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Last accounting date (inclusive).",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-06-30"
+          },
+          {
+            "name": "dimension_value_id",
+            "in": "query",
+            "required": false,
+            "description": "Only this value of the dimension. The totals are then its own.",
+            "schema": {
+              "$ref": "#/components/schemas/DimensionValueId"
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "accounts puts the accounts and groups of each value after its row.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "accounts"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size. Default 50, maximum 1000. Rows of every kind count.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's meta.next_cursor, with the same other parameters. Opaque; anything else is 400 CURSOR_INVALID.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The split profit and loss.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SplitProfitAndLossResponse"
+                },
+                "examples": {
+                  "values": {
+                    "summary": "The profit of each location",
+                    "value": {
+                      "data": {
+                        "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                        "currency": "EUR",
+                        "from": "2026-04-01",
+                        "to": "2026-06-30",
+                        "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "dimension_name": "Location",
+                        "total_income": "1800.00",
+                        "total_expenses": "1450.00",
+                        "profit": "350.00",
+                        "rows": [
+                          {
+                            "kind": "value",
+                            "value_id": null,
+                            "name": null,
+                            "total_income": "0.00",
+                            "total_expenses": "120.00",
+                            "profit": "-120.00"
+                          },
+                          {
+                            "kind": "value",
+                            "value_id": "dimval_01h455vb4pex5vsknk084sn6a1",
+                            "name": "Beach",
+                            "total_income": "900.00",
+                            "total_expenses": "930.00",
+                            "profit": "-30.00"
+                          },
+                          {
+                            "kind": "value",
+                            "value_id": "dimval_01h455vb4pex5vsknk084sn6a2",
+                            "name": "Harbour Quay",
+                            "total_income": "600.00",
+                            "total_expenses": "400.00",
+                            "profit": "200.00"
+                          },
+                          {
+                            "kind": "value",
+                            "value_id": "dimval_01h455vb4pex5vsknk084sn6a3",
+                            "name": "Old Town",
+                            "total_income": "300.00",
+                            "total_expenses": "0.00",
+                            "profit": "300.00"
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "journal_watermark": 11,
+                        "has_more": false,
+                        "next_cursor": null
+                      }
+                    }
+                  },
+                  "accounts": {
+                    "summary": "One location with its accounts",
+                    "value": {
+                      "data": {
+                        "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                        "currency": "EUR",
+                        "from": "2026-04-01",
+                        "to": "2026-06-30",
+                        "dimension_id": "dim_01h455vb4pex5vsknk084sn5a0",
+                        "dimension_name": "Location",
+                        "total_income": "900.00",
+                        "total_expenses": "930.00",
+                        "profit": "-30.00",
+                        "rows": [
+                          {
+                            "kind": "value",
+                            "value_id": "dimval_01h455vb4pex5vsknk084sn6a1",
+                            "name": "Beach",
+                            "total_income": "900.00",
+                            "total_expenses": "930.00",
+                            "profit": "-30.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "value_id": "dimval_01h455vb4pex5vsknk084sn6a1",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1d0",
+                            "parent_id": null,
+                            "account_type": "income",
+                            "name": "Scooter rental",
+                            "code": "4010",
+                            "amount": "900.00"
+                          },
+                          {
+                            "kind": "group",
+                            "value_id": "dimval_01h455vb4pex5vsknk084sn6a1",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1e0",
+                            "parent_id": null,
+                            "account_type": "expense",
+                            "name": "Running costs",
+                            "code": null,
+                            "amount": "330.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "value_id": "dimval_01h455vb4pex5vsknk084sn6a1",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1e1",
+                            "parent_id": "acct_01h455vb4pex5vsknk084sn1e0",
+                            "account_type": "expense",
+                            "name": "Fuel",
+                            "code": "5010",
+                            "amount": "80.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "value_id": "dimval_01h455vb4pex5vsknk084sn6a1",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1e2",
+                            "parent_id": "acct_01h455vb4pex5vsknk084sn1e0",
+                            "account_type": "expense",
+                            "name": "Repairs",
+                            "code": "5020",
+                            "amount": "250.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "value_id": "dimval_01h455vb4pex5vsknk084sn6a1",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1e4",
+                            "parent_id": null,
+                            "account_type": "expense",
+                            "name": "Shop rent",
+                            "code": "5030",
+                            "amount": "600.00"
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "journal_watermark": 11,
                         "has_more": false,
                         "next_cursor": null
                       }
@@ -3492,7 +4913,8 @@
                             "running_balance": {
                               "side": "debit",
                               "amount": "100.50"
-                            }
+                            },
+                            "dimensions": []
                           }
                         ]
                       },
@@ -6647,6 +8069,24 @@
           "$ref": "#/components/schemas/PartyId"
         }
       },
+      "DimensionId": {
+        "name": "dimension_id",
+        "in": "path",
+        "required": true,
+        "description": "The dimension (dim_ TypeID) within the book.",
+        "schema": {
+          "$ref": "#/components/schemas/DimensionId"
+        }
+      },
+      "DimensionValueId": {
+        "name": "value_id",
+        "in": "path",
+        "required": true,
+        "description": "The value (dimval_ TypeID) within the dimension.",
+        "schema": {
+          "$ref": "#/components/schemas/DimensionValueId"
+        }
+      },
       "JournalId": {
         "name": "journal_id",
         "in": "path",
@@ -8623,6 +10063,244 @@
           }
         }
       },
+      "DimensionId": {
+        "type": "string",
+        "pattern": "^dim_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+        "examples": [
+          "dim_01h455vb4pex5vsknk084sn5a0"
+        ]
+      },
+      "DimensionValueId": {
+        "type": "string",
+        "pattern": "^dimval_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+        "examples": [
+          "dimval_01h455vb4pex5vsknk084sn6a2"
+        ]
+      },
+      "DimensionValueCode": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[!-~]{1,64}$",
+        "description": "Your own id for the value, to find it by. 1 to 64 printable ASCII characters without spaces, unique in the dimension ignoring upper and lower case. null when there is none.\n",
+        "examples": [
+          "HRB-2"
+        ]
+      },
+      "Dimension": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "book_id",
+          "name",
+          "is_active",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/DimensionId"
+          },
+          "book_id": {
+            "$ref": "#/components/schemas/BookId"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Whether new journals can use it."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "DimensionCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "1 to 120 characters, unique ignoring upper and lower case. Spaces around it are removed."
+          }
+        }
+      },
+      "DimensionUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "1 to 120 characters, unique ignoring upper and lower case. Spaces around it are removed."
+          }
+        }
+      },
+      "DimensionValue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "dimension_id",
+          "name",
+          "code",
+          "is_active",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/DimensionValueId"
+          },
+          "dimension_id": {
+            "$ref": "#/components/schemas/DimensionId"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "code": {
+            "$ref": "#/components/schemas/DimensionValueCode"
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Whether new journals can use it. Its dimension must be active too."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "DimensionValueCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "1 to 120 characters, unique ignoring upper and lower case. Spaces around it are removed."
+          },
+          "code": {
+            "$ref": "#/components/schemas/DimensionValueCode"
+          }
+        }
+      },
+      "DimensionValueUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "1 to 120 characters, unique ignoring upper and lower case. Spaces around it are removed."
+          },
+          "code": {
+            "$ref": "#/components/schemas/DimensionValueCode"
+          }
+        }
+      },
+      "DimensionResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Dimension"
+          }
+        }
+      },
+      "DimensionValueResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DimensionValue"
+          }
+        }
+      },
+      "DimensionList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Dimension"
+            },
+            "maxItems": 100
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "DimensionValueList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DimensionValue"
+            },
+            "maxItems": 100
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "LineLabel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dimension_id",
+          "value_id"
+        ],
+        "description": "One label of a journal line. It has ids, not names; read the dimension and the value for those.",
+        "properties": {
+          "dimension_id": {
+            "$ref": "#/components/schemas/DimensionId"
+          },
+          "value_id": {
+            "$ref": "#/components/schemas/DimensionValueId"
+          }
+        }
+      },
+      "LineLabels": {
+        "type": "array",
+        "maxItems": 10,
+        "description": "The labels of the line, in the order of the dimension ids. Always present, and empty when there are none.",
+        "items": {
+          "$ref": "#/components/schemas/LineLabel"
+        }
+      },
       "JournalId": {
         "type": "string",
         "pattern": "^jrn_[0-7][0-9a-hjkmnp-tv-z]{25}$",
@@ -8684,6 +10362,17 @@
                 "type": "null"
               }
             ]
+          },
+          "dimensions": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 10,
+            "description": "The labels of the line, at most one value of each dimension. Leaving it out, null and an empty list mean the same.",
+            "items": {
+              "$ref": "#/components/schemas/LineLabel"
+            }
           }
         }
       },
@@ -8759,7 +10448,8 @@
           "account_id",
           "description",
           "side",
-          "amount"
+          "amount",
+          "dimensions"
         ],
         "properties": {
           "id": {
@@ -8788,6 +10478,9 @@
           "party_id": {
             "description": "Present only on a line that names a customer or supplier.",
             "$ref": "#/components/schemas/PartyId"
+          },
+          "dimensions": {
+            "$ref": "#/components/schemas/LineLabels"
           }
         }
       },
@@ -9115,7 +10808,8 @@
           "description",
           "side",
           "amount",
-          "running_balance"
+          "running_balance",
+          "dimensions"
         ],
         "properties": {
           "journal_id": {
@@ -9147,6 +10841,9 @@
           },
           "running_balance": {
             "$ref": "#/components/schemas/Balance"
+          },
+          "dimensions": {
+            "$ref": "#/components/schemas/LineLabels"
           }
         }
       },
@@ -9462,6 +11159,191 @@
           }
         }
       },
+      "SplitValueRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "value_id",
+          "name",
+          "total_income",
+          "total_expenses",
+          "profit"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "value"
+          },
+          "value_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DimensionValueId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value; null for the lines without a label of the dimension."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The present name of the value; null without a label."
+          },
+          "total_income": {
+            "$ref": "#/components/schemas/SignedAmount"
+          },
+          "total_expenses": {
+            "$ref": "#/components/schemas/SignedAmount"
+          },
+          "profit": {
+            "$ref": "#/components/schemas/SignedAmount"
+          }
+        }
+      },
+      "SplitAccountRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "value_id",
+          "account_id",
+          "parent_id",
+          "account_type",
+          "name",
+          "code",
+          "amount"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AccountKind"
+          },
+          "value_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DimensionValueId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value this row belongs to; null for the lines without a label of the dimension."
+          },
+          "account_id": {
+            "$ref": "#/components/schemas/AccountId"
+          },
+          "parent_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccountId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The group this row is in; null directly under its type."
+          },
+          "account_type": {
+            "$ref": "#/components/schemas/AccountType"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Always null for a group."
+          },
+          "amount": {
+            "$ref": "#/components/schemas/SignedAmount",
+            "description": "What the account has for this value; for a group, the sum of every account in it."
+          }
+        }
+      },
+      "SplitProfitAndLoss": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "book_id",
+          "currency",
+          "from",
+          "to",
+          "dimension_id",
+          "dimension_name",
+          "total_income",
+          "total_expenses",
+          "profit",
+          "rows"
+        ],
+        "properties": {
+          "book_id": {
+            "$ref": "#/components/schemas/BookId"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "dimension_id": {
+            "$ref": "#/components/schemas/DimensionId"
+          },
+          "dimension_name": {
+            "type": "string"
+          },
+          "total_income": {
+            "$ref": "#/components/schemas/SignedAmount"
+          },
+          "total_expenses": {
+            "$ref": "#/components/schemas/SignedAmount"
+          },
+          "profit": {
+            "$ref": "#/components/schemas/SignedAmount",
+            "description": "total_income minus total_expenses. Negative for a loss."
+          },
+          "rows": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SplitValueRow"
+                },
+                {
+                  "$ref": "#/components/schemas/SplitAccountRow"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "SplitProfitAndLossResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SplitProfitAndLoss"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/LedgerMeta"
+          }
+        }
+      },
       "BalanceSheet": {
         "type": "object",
         "additionalProperties": false,
@@ -9640,7 +11522,8 @@
           "line_number",
           "side",
           "amount",
-          "running_balance"
+          "running_balance",
+          "dimensions"
         ],
         "properties": {
           "journal_id": {
@@ -9678,6 +11561,9 @@
           },
           "running_balance": {
             "$ref": "#/components/schemas/Balance"
+          },
+          "dimensions": {
+            "$ref": "#/components/schemas/LineLabels"
           }
         }
       },
