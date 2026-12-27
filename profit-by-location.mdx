@@ -1,0 +1,162 @@
+---
+title: See the profit of each location
+sidebarTitle: Split profit by label
+description: Put your own labels on journal lines, such as a location or a project, and split the profit by them.
+---
+
+A business with two shops wants to know what each one earns. It does not need a second set of accounts for that. It puts a label on the lines of its journals.
+
+- A **dimension** is a kind of label, such as Location. You make your own. Brisk has none built in.
+- A **value** is one label of that kind, such as Beach.
+
+A builder could use Project instead, and a rental firm Vehicle. The rules are the same.
+
+The examples continue from the [quickstart](/quickstart). They use its address, token, book and bank account. The token also needs the scope `dimensions:write`.
+
+## Make a dimension and two values
+
+```bash
+export LOCATION=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/dimensions" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Location"}' | jq -r '.data.id')
+
+export BEACH=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/dimensions/$LOCATION/values" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Beach"}' | jq -r '.data.id')
+
+export HARBOUR=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/dimensions/$LOCATION/values" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Harbour"}' | jq -r '.data.id')
+
+echo $LOCATION $BEACH $HARBOUR
+```
+
+The first id starts with `dim_`, and the other two with `dimval_`.
+
+A value can also have a `code`: the id your other system uses for it. To find the value later, list the values with `?code=`. That needs the scope `dimensions:read`.
+
+## Post with labels
+
+Create three accounts.
+
+```bash
+export RENTALS=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "posting", "account_type": "income", "name": "Scooter rentals"}' | jq -r '.data.id')
+
+export RENT=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "posting", "account_type": "expense", "name": "Shop rent"}' | jq -r '.data.id')
+
+export INSURANCE=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "posting", "account_type": "expense", "name": "Insurance"}' | jq -r '.data.id')
+
+echo $RENTALS $RENT $INSURANCE
+```
+
+The beach shop earns 900 in July. The label goes on the income line. The line on the bank needs none.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: july-rentals" \
+  -d '{
+    "accounting_date": "2026-07-05",
+    "description": "Rentals at the beach",
+    "lines": [
+      {"account_id": "'$BANK'", "side": "debit", "amount": "900.00"},
+      {"account_id": "'$RENTALS'", "side": "credit", "amount": "900.00",
+       "dimensions": [{"dimension_id": "'$LOCATION'", "value_id": "'$BEACH'"}]}
+    ]
+  }' | jq
+```
+
+**To share a cost, post two lines.** The rent is 1,000: 600 for the beach and 400 for the harbour.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: july-rent" \
+  -d '{
+    "accounting_date": "2026-07-20",
+    "description": "Rent of both shops",
+    "lines": [
+      {"account_id": "'$RENT'", "side": "debit", "amount": "600.00",
+       "dimensions": [{"dimension_id": "'$LOCATION'", "value_id": "'$BEACH'"}]},
+      {"account_id": "'$RENT'", "side": "debit", "amount": "400.00",
+       "dimensions": [{"dimension_id": "'$LOCATION'", "value_id": "'$HARBOUR'"}]},
+      {"account_id": "'$BANK'", "side": "credit", "amount": "1000.00"}
+    ]
+  }' | jq
+```
+
+The insurance of 120 is for the whole business, so it gets no label.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: july-insurance" \
+  -d '{
+    "accounting_date": "2026-07-25",
+    "description": "Insurance",
+    "lines": [
+      {"account_id": "'$INSURANCE'", "side": "debit", "amount": "120.00"},
+      {"account_id": "'$BANK'", "side": "credit", "amount": "120.00"}
+    ]
+  }' | jq
+```
+
+## Split the profit
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/reports/profit-and-loss-by-dimension?dimension_id=$LOCATION&from=2026-07-01&to=2026-07-31" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq '.data'
+```
+
+If the book has no other journals in July, there are three rows:
+
+| Location | Profit | Income | Expenses |
+| --- | --- | --- | --- |
+| No name (`null`) | -120.00 | 0.00 | 120.00 |
+| Beach | 300.00 | 900.00 | 600.00 |
+| Harbour | -400.00 | 0.00 | 400.00 |
+
+The row without a name is everything that has no location. It comes first, so you see at once how much is not labelled.
+
+The `profit` of the whole report is `-220.00`. **The rows always add up to the normal [profit and loss](/financial-statements)** of the same dates.
+
+Add `&include=accounts` to see the income and expenses of each location, account by account.
+
+## See the journals behind an amount
+
+The harbour spent 400 on rent. Send its id to the ledger of that account.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts/$RENT/ledger?from=2026-07-01&to=2026-07-31&dimension_value_id=$HARBOUR" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq '.data'
+```
+
+The ledger now counts only the lines with that label. For the lines without a location, send `without_dimension_id=$LOCATION` instead.
+
+## Correct a wrong label
+
+A label is part of the posted journal, so it cannot be changed. Reverse the journal, and post it again with the right label. The reversal copies the labels, so the wrong location goes back to what it was.
+
+## Good to know
+
+- **A line has at most one value of each dimension,** and at most 10 labels. It can have a location and a vehicle, but not two locations.
+- **A new name shows everywhere,** also in reports of past months. Journals keep the id, not the name.
+- **Nothing is deleted.** When a shop closes, deactivate its value. New journals cannot use it, and old reports still show it.
+- **A label is not a customer.** Name the customer or supplier in `party_id`.
+- **Labels are optional.** A book cannot demand one yet, so look at the row without a name now and then.
+- **The balance sheet cannot be split.** Assets and debts do not balance for each location.
