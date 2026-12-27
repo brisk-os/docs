@@ -48,7 +48,7 @@
     },
     {
       "name": "Reports",
-      "description": "The general ledger of one account and the trial balance, computed exactly from posted journals."
+      "description": "The general ledger of one account, the trial balance, the profit and loss, the balance sheet and the reports about customers and suppliers. All computed exactly from posted journals."
     },
     {
       "name": "Contacts",
@@ -3010,6 +3010,345 @@
           },
           "422": {
             "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{book_id}/reports/profit-and-loss": {
+      "get": {
+        "operationId": "getProfitAndLoss",
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Income and expenses between two dates, and the profit",
+        "description": "from and to are required, inclusive accounting dates (2000-2099). They may cover any dates, also more than one financial year.\nEvery amount is calculated from posted journal lines. A reversal counts on its own date.\nRows are the income and expense accounts with an amount, and the groups they are in. A group comes before what is in it, and its amount is the sum of all accounts in it.\nSo add the rows with kind posting, or the rows without a parent, never all rows. Accounts whose amount is zero are left out; inactive accounts with an amount are shown.\nAmounts are positive on the normal side, credit for income and debit for expenses, and negative on the other side. A loss is a negative profit.\nPaged, with no limit on the number of accounts: by account type (income, expense), then down each branch, siblings by id. Every page of a\ntraversal counts only the journals its first page saw (meta.journal_watermark). total_income, total_expenses and profit cover the whole report on every page.\nDo not post or import closing journals, which move the profit of a year into equity: that year would show no profit here. Dated in the next year, it would show as a loss there.\nRequires trial_balance:read. Token scope: reports:read.\n",
+        "x-permission": "trial_balance:read",
+        "x-token-scope": "reports:read",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "First accounting date (inclusive).",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-04-01"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Last accounting date (inclusive).",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-11-30"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size. Default 50, maximum 1000.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's meta.next_cursor, with the same other parameters. Opaque; anything else is 400 CURSOR_INVALID.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The profit and loss.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfitAndLossResponse"
+                },
+                "examples": {
+                  "profit": {
+                    "value": {
+                      "data": {
+                        "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                        "currency": "INR",
+                        "from": "2026-04-01",
+                        "to": "2026-11-30",
+                        "total_income": "140000.00",
+                        "total_expenses": "93500.00",
+                        "profit": "46500.00",
+                        "rows": [
+                          {
+                            "kind": "posting",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1d0",
+                            "parent_id": null,
+                            "account_type": "income",
+                            "name": "Boat rental",
+                            "code": "4010",
+                            "amount": "140000.00"
+                          },
+                          {
+                            "kind": "group",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1e0",
+                            "parent_id": null,
+                            "account_type": "expense",
+                            "name": "Running costs",
+                            "code": null,
+                            "amount": "93000.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1e1",
+                            "parent_id": "acct_01h455vb4pex5vsknk084sn1e0",
+                            "account_type": "expense",
+                            "name": "Fuel",
+                            "code": "5010",
+                            "amount": "12000.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1e2",
+                            "parent_id": "acct_01h455vb4pex5vsknk084sn1e0",
+                            "account_type": "expense",
+                            "name": "Repairs",
+                            "code": "5020",
+                            "amount": "81000.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1e3",
+                            "parent_id": null,
+                            "account_type": "expense",
+                            "name": "Bank charges",
+                            "code": "5090",
+                            "amount": "500.00"
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "journal_watermark": 12,
+                        "has_more": false,
+                        "next_cursor": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{book_id}/reports/balance-sheet": {
+      "get": {
+        "operationId": "getBalanceSheet",
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Assets, liabilities and equity on one date",
+        "description": "as_of is a required accounting date (2000-2099). Every amount is calculated from the journal lines posted with an accounting date through as_of.\nRows are the asset, liability and equity accounts with a balance, and the groups they are in. A group comes before what is in it, and its amount is the sum of all accounts in it.\nSo add the rows with kind posting, or the rows without a parent, never all rows. Accounts whose balance is zero are left out; inactive accounts with a balance are shown.\nAmounts are positive on the normal side, debit for assets and credit for liabilities and equity, and negative on the other side. An account stays in the section of its type: an overdrawn bank account is a negative asset.\nEquity also has two calculated amounts, which are fields and not rows because they are not accounts: profit_of_earlier_years and profit_of_current_year. The year starts in the month set on the book.\nSo no closing journal is needed, and none should be posted or imported.\nprofit_of_earlier_years is before drawings, dividends and reserves, which stay on their own equity accounts. It is not retained earnings.\nAn account shared by many customers or suppliers shows one net amount. Formal statements may need the two sides separately; getPartyBalances has them.\nPaged, with no limit on the number of accounts: by account type (asset, liability, equity), then down each branch, siblings by id. Every page of a\ntraversal counts only the journals its first page saw (meta.journal_watermark). All amounts outside rows cover the whole report on every page.\nRequires trial_balance:read. Token scope: reports:read.\n",
+        "x-permission": "trial_balance:read",
+        "x-token-scope": "reports:read",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookId"
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": true,
+            "description": "The date of the balance sheet (inclusive).",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-11-30"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size. Default 50, maximum 1000.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's meta.next_cursor, with the same other parameters. Opaque; anything else is 400 CURSOR_INVALID.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The balance sheet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceSheetResponse"
+                },
+                "examples": {
+                  "boats": {
+                    "value": {
+                      "data": {
+                        "book_id": "book_01h455vb4pex5vsknk084sn02q",
+                        "currency": "INR",
+                        "as_of": "2026-11-30",
+                        "financial_year_from": "2026-04-01",
+                        "total_assets": "616500.00",
+                        "total_liabilities": "10000.00",
+                        "profit_of_earlier_years": "60000.00",
+                        "profit_of_current_year": "46500.00",
+                        "total_equity": "606500.00",
+                        "total_liabilities_and_equity": "616500.00",
+                        "difference": "0.00",
+                        "is_balanced": true,
+                        "rows": [
+                          {
+                            "kind": "group",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1a0",
+                            "parent_id": null,
+                            "account_type": "asset",
+                            "name": "Current assets",
+                            "code": null,
+                            "amount": "196500.00"
+                          },
+                          {
+                            "kind": "group",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1a1",
+                            "parent_id": "acct_01h455vb4pex5vsknk084sn1a0",
+                            "account_type": "asset",
+                            "name": "Cash and bank",
+                            "code": null,
+                            "amount": "71500.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1a2",
+                            "parent_id": "acct_01h455vb4pex5vsknk084sn1a1",
+                            "account_type": "asset",
+                            "name": "Main bank",
+                            "code": "1010",
+                            "amount": "-8500.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1a3",
+                            "parent_id": "acct_01h455vb4pex5vsknk084sn1a1",
+                            "account_type": "asset",
+                            "name": "Savings",
+                            "code": "1020",
+                            "amount": "80000.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1a4",
+                            "parent_id": "acct_01h455vb4pex5vsknk084sn1a0",
+                            "account_type": "asset",
+                            "name": "Customers",
+                            "code": "1100",
+                            "amount": "125000.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1a5",
+                            "parent_id": null,
+                            "account_type": "asset",
+                            "name": "Boats",
+                            "code": "1500",
+                            "amount": "420000.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1b0",
+                            "parent_id": null,
+                            "account_type": "liability",
+                            "name": "Customer deposits",
+                            "code": "2100",
+                            "amount": "10000.00"
+                          },
+                          {
+                            "kind": "posting",
+                            "account_id": "acct_01h455vb4pex5vsknk084sn1c0",
+                            "parent_id": null,
+                            "account_type": "equity",
+                            "name": "Owner capital",
+                            "code": "3010",
+                            "amount": "500000.00"
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "journal_watermark": 12,
+                        "has_more": false,
+                        "next_cursor": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -8994,6 +9333,218 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/TrialBalance"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/LedgerMeta"
+          }
+        }
+      },
+      "SignedAmount": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+        "description": "An exact decimal string at the book currency's precision, negative with a leading minus. Zero never has a minus. A sum, so it may exceed the bound on a single journal amount.\n",
+        "examples": [
+          "46500.00",
+          "-8500.00"
+        ]
+      },
+      "StatementRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "account_id",
+          "parent_id",
+          "account_type",
+          "name",
+          "code",
+          "amount"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AccountKind"
+          },
+          "account_id": {
+            "$ref": "#/components/schemas/AccountId",
+            "description": "The id of the account or the group. Only an account has a ledger."
+          },
+          "parent_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccountId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The group this row is in; null directly under its type."
+          },
+          "account_type": {
+            "$ref": "#/components/schemas/AccountType"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Always null for a group."
+          },
+          "amount": {
+            "$ref": "#/components/schemas/SignedAmount",
+            "description": "The amount of the account; for a group, the sum of every account in it."
+          }
+        }
+      },
+      "ProfitAndLoss": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "book_id",
+          "currency",
+          "from",
+          "to",
+          "total_income",
+          "total_expenses",
+          "profit",
+          "rows"
+        ],
+        "properties": {
+          "book_id": {
+            "$ref": "#/components/schemas/BookId"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "total_income": {
+            "$ref": "#/components/schemas/SignedAmount"
+          },
+          "total_expenses": {
+            "$ref": "#/components/schemas/SignedAmount"
+          },
+          "profit": {
+            "$ref": "#/components/schemas/SignedAmount",
+            "description": "total_income minus total_expenses. Negative for a loss."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementRow"
+            },
+            "maxItems": 1000
+          }
+        }
+      },
+      "ProfitAndLossResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProfitAndLoss"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/LedgerMeta"
+          }
+        }
+      },
+      "BalanceSheet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "book_id",
+          "currency",
+          "as_of",
+          "financial_year_from",
+          "total_assets",
+          "total_liabilities",
+          "profit_of_earlier_years",
+          "profit_of_current_year",
+          "total_equity",
+          "total_liabilities_and_equity",
+          "difference",
+          "is_balanced",
+          "rows"
+        ],
+        "properties": {
+          "book_id": {
+            "$ref": "#/components/schemas/BookId"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
+          "financial_year_from": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day of the financial year as_of is in. In 1999 for some dates early in 2000."
+          },
+          "total_assets": {
+            "$ref": "#/components/schemas/SignedAmount"
+          },
+          "total_liabilities": {
+            "$ref": "#/components/schemas/SignedAmount"
+          },
+          "profit_of_earlier_years": {
+            "$ref": "#/components/schemas/SignedAmount",
+            "description": "Income minus expenses before financial_year_from. Negative for a loss."
+          },
+          "profit_of_current_year": {
+            "$ref": "#/components/schemas/SignedAmount",
+            "description": "Income minus expenses from financial_year_from through as_of. Negative for a loss."
+          },
+          "total_equity": {
+            "$ref": "#/components/schemas/SignedAmount",
+            "description": "The equity accounts plus both profit amounts."
+          },
+          "total_liabilities_and_equity": {
+            "$ref": "#/components/schemas/SignedAmount"
+          },
+          "difference": {
+            "$ref": "#/components/schemas/SignedAmount",
+            "description": "total_assets minus total_liabilities_and_equity. Zero unless the data is damaged."
+          },
+          "is_balanced": {
+            "type": "boolean",
+            "description": "Whether difference is zero. Calculated, not assumed."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementRow"
+            },
+            "maxItems": 1000
+          }
+        }
+      },
+      "BalanceSheetResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BalanceSheet"
           },
           "meta": {
             "$ref": "#/components/schemas/LedgerMeta"

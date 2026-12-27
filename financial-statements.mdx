@@ -1,0 +1,152 @@
+---
+title: Read the profit and loss, and the balance sheet
+sidebarTitle: Read financial statements
+description: See what a business earned between two dates, and what it owns and owes on one date.
+---
+
+Brisk calculates both reports from the posted journals each time you ask.
+
+- The **profit and loss** shows income and expenses between two dates, and the profit.
+- The **balance sheet** shows what the business owns (assets) and what it owes (liabilities) on one date. The rest belongs to the owners (equity).
+
+The examples continue from the [quickstart](/quickstart). They use its address, token, book and accounts, and the token needs no more scopes.
+
+## Post a sale and a repair
+
+First create an income account, a group for running costs, and an expense account in that group.
+
+```bash
+export SALES=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "posting", "account_type": "income", "name": "Sales"}' | jq -r '.data.id')
+
+export COSTS=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "group", "account_type": "expense", "name": "Running costs"}' | jq -r '.data.id')
+
+export REPAIRS=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "posting", "parent_id": "'$COSTS'", "name": "Repairs"}' | jq -r '.data.id')
+
+echo $SALES $COSTS $REPAIRS
+```
+
+Then post a sale of 600 in May, and a repair of 200 in June.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: first-sale" \
+  -d '{
+    "accounting_date": "2026-05-10",
+    "description": "Sale",
+    "lines": [
+      {"account_id": "'$BANK'", "side": "debit", "amount": "600.00"},
+      {"account_id": "'$SALES'", "side": "credit", "amount": "600.00"}
+    ]
+  }' | jq
+
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: first-repair" \
+  -d '{
+    "accounting_date": "2026-06-05",
+    "description": "Repair",
+    "lines": [
+      {"account_id": "'$REPAIRS'", "side": "debit", "amount": "200.00"},
+      {"account_id": "'$BANK'", "side": "credit", "amount": "200.00"}
+    ]
+  }' | jq
+```
+
+## Read the profit and loss
+
+Both dates are included. They can be any two dates, such as one month or three years.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/reports/profit-and-loss?from=2026-04-01&to=2026-12-31" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq '.data'
+```
+
+`total_income` is `600.00`, `total_expenses` is `200.00` and `profit` is `400.00`. A loss would be a negative `profit`.
+
+There are three rows:
+
+| Row | `kind` | `amount` |
+| --- | --- | --- |
+| Sales | `posting` | `600.00` |
+| Running costs | `group` | `200.00` |
+| Repairs | `posting` | `200.00` |
+
+A group comes before what is in it, and `parent_id` says which group a row is in.
+
+<Warning>
+**Do not add up all rows.** A group's amount already includes the accounts in it. Add only the rows with the kind `posting`, or use the totals.
+</Warning>
+
+## Read the balance sheet
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/reports/balance-sheet?as_of=2026-12-31" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq '.data'
+```
+
+If the book has only the journals from the quickstart and this page, the bank holds 1,400:
+
+| Field | Amount |
+| --- | --- |
+| `total_assets` | `1400.00` |
+| `total_liabilities` | `0.00` |
+| `total_equity` | `1400.00` |
+
+The equity is the owner's 1,000 plus the profit of 400. The profit is in the field `profit_of_current_year`. It is not a row, because it is not an account.
+
+This is a book whose financial year starts in April. If yours starts in June or later, some or all of the 400 may already be in `profit_of_earlier_years`.
+
+`is_balanced` is `true` when assets equal liabilities plus equity.
+
+## Let the year end by itself
+
+Ask for a date in the next financial year.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/reports/balance-sheet?as_of=2027-12-31" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  | jq '.data | {financial_year_from, profit_of_earlier_years, profit_of_current_year}'
+```
+
+The 400 is now in `profit_of_earlier_years`. Nobody had to post anything. `financial_year_from` is the first day of the financial year, which starts in the month set on the book.
+
+<Warning>
+**Do not post or import closing journals.** Some programs post one at the end of a year to move the profit into equity. In Brisk it would empty the profit and loss of that year.
+</Warning>
+
+`profit_of_earlier_years` is the profit before drawings, dividends and reserves. Those stay on their own equity accounts.
+
+## Read the signs
+
+An amount is positive on the normal side of its account, and negative on the other side.
+
+| Account type | Positive | Example of a negative amount |
+| --- | --- | --- |
+| Asset | Debit | An overdrawn bank account |
+| Expense | Debit | A refund larger than the cost |
+| Liability | Credit | A supplier you paid too much |
+| Equity | Credit | Money the owner took out |
+| Income | Credit | A discount you gave |
+
+An account never moves to another section. An overdrawn bank account stays under assets, with a minus.
+
+Accounts whose amount is zero are left out.
+
+## Good to know
+
+- **Long reports come in pages.** Send `meta.next_cursor` as `cursor`, with the same dates, until it is `null`. All pages count the same journals, even if someone posts in between. The totals are for the whole report on every page.
+- **A report can change later** if someone posts into a past month. To prevent that, [lock the month](/lock-past-months).
+- **Customers on one account show one net amount.** If some owe you and others paid in advance, you see the difference. The party balances report in the [API reference](/reference/overview) shows each customer.
+- **These are not formal statements** as a law or an accounting standard describes them. Ask your accountant what you have to file.
