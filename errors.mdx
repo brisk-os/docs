@@ -397,6 +397,18 @@ The `id` of the `source` is empty, too long, or has a space or another character
 
 **What to do:** Use 1 to 128 printable ASCII characters, without spaces.
 
+### PERIOD_LOCKED
+
+The date of the journal or reversal is locked. Nothing can be posted on or before `locked_through`.
+
+**What to do:** Use a later `accounting_date`. If the journal belongs in the locked month, ask whoever is responsible for the book.
+
+### PERIOD_LOCK_IN_FUTURE
+
+The book cannot be locked through a date that has not come yet. Today is judged in UTC.
+
+**What to do:** Send today or an earlier date.
+
 ### JOURNAL_NUMBERS_EXHAUSTED
 
 The book has used every journal number.
@@ -429,9 +441,9 @@ The reversal is dated before the original journal.
 
 ### REASON_REQUIRED
 
-A reversal needs a reason.
+A reversal, and a change of the lock date, needs a reason.
 
-**What to do:** Say why the journal is reversed.
+**What to do:** Say why you make the change.
 
 ### REASON_TOO_LONG
 
