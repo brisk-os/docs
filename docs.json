@@ -12,7 +12,10 @@
       {
         "tab": "Developers",
         "groups": [
-          { "group": "Start", "pages": ["index", "quickstart", "connect-another-system", "lock-past-months", "financial-statements", "profit-by-location"] },
+          { "group": "Start", "pages": ["index", "quickstart", "how-accounting-works"] },
+          { "group": "Keep the books", "pages": ["customers-and-suppliers", "fix-a-mistake", "lock-past-months"] },
+          { "group": "Read reports", "pages": ["financial-statements", "profit-by-location"] },
+          { "group": "Build an integration", "pages": ["connect-another-system", "safe-retries"] },
           { "group": "Look up", "pages": ["errors"] }
         ]
       },

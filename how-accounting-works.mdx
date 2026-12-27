@@ -1,0 +1,90 @@
+---
+title: How accounting works in Brisk
+sidebarTitle: How accounting works
+description: Books, accounts, journals, debit and credit, for developers who have never done accounting.
+---
+
+You need five ideas to use the API. This page explains them with one small business: a bicycle repair shop in its first month.
+
+## A book holds everything
+
+A **book** is one complete set of accounts for a business, in one currency. A company with two separate businesses usually has two books. Nothing in one book affects the other.
+
+## An account is a place where amounts add up
+
+An **account** answers one question, such as "how much is in the bank?" or "what did we spend on rent?". It has a name and one of five types.
+
+| Type | What it is | In the shop |
+| --- | --- | --- |
+| Asset | What the business has | Bank, Tools |
+| Liability | What it owes to others | A loan |
+| Equity | What belongs to the owner | Owner capital |
+| Income | What it earns | Repair work |
+| Expense | What it uses up | Shop rent |
+
+The bank account in Brisk is not the real one. It is a record of what should be in it.
+
+You can put accounts into groups, such as "Running costs". Amounts go to accounts, never to a group.
+
+## A journal records one event
+
+When something happens, you post a **journal**. It says when it happened, and which accounts it changed.
+
+**Every event changes at least two accounts.** If the shop pays rent, the bank goes down and the rent goes up. That is why it is called double-entry accounting: each amount is written on two sides, so a missing half shows at once.
+
+## Debit and credit are the two sides
+
+Each line of a journal puts an amount on one side: **debit** or **credit**. They do not mean good and bad, or plus and minus. Which side makes an account go up depends on its type.
+
+| Type | Goes up with | Goes down with |
+| --- | --- | --- |
+| Asset | Debit | Credit |
+| Expense | Debit | Credit |
+| Liability | Credit | Debit |
+| Equity | Credit | Debit |
+| Income | Credit | Debit |
+
+**Your bank says it the other way round.** Its statement shows money you receive as a credit, because your money is something the bank owes you. In your own books, the bank account is an asset, so money coming in is a debit.
+
+**The one rule:** the debits and credits of a journal must add up to the same amount. Brisk refuses a journal where they do not.
+
+## The first month of the shop
+
+| What happened | Debit | Credit |
+| --- | --- | --- |
+| The owner puts in 2,000 | Bank | Owner capital |
+| The shop buys tools for 500 | Tools | Bank |
+| A customer pays 80 for a repair | Bank | Repair work |
+| The shop pays 60 rent | Shop rent | Bank |
+
+To find the two accounts of an event, ask two questions. **What changed?** The bank and the rent. **Did each go up or down?** The rent went up, so it is a debit. The bank went down, so it is a credit.
+
+After the month, the bank holds 2,000 − 500 + 80 − 60 = **1,520**.
+
+## Reports add up the journals
+
+You never store a total. Brisk calculates every report from the journals, so each number can be traced to the events behind it.
+
+- **Trial balance:** what every account holds. Its debits and credits are equal.
+- **Profit and loss:** income minus expenses between two dates. The shop earned 80 and spent 60, so its profit is **20**.
+- **Balance sheet:** what the business has and owes on one date.
+
+| What the shop has | Where it came from |
+| --- | --- |
+| Bank: 1,520 | Owner capital: 2,000 |
+| Tools: 500 | Profit: 20 |
+| **Together: 2,020** | **Together: 2,020** |
+
+The two sides are always equal. The tools are not in the profit, because the shop still has them.
+
+## What Brisk does, and what you decide
+
+Brisk makes sure that journals balance, that a posted journal never changes, and that reports agree with each other.
+
+**You decide which accounts an event belongs to.** Brisk cannot know that a payment was for rent and not for tools. If you are not sure, ask an accountant once and let your software follow the answer.
+
+## Next
+
+- [Post your first journal](/quickstart).
+- [Record what customers owe](/customers-and-suppliers).
+- [Fix a mistake](/fix-a-mistake).

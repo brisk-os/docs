@@ -1,0 +1,114 @@
+---
+title: Retry without doing it twice
+sidebarTitle: Safe retries
+description: What to do after a timeout or an error, and how to change a record without overwriting someone else's work.
+---
+
+Networks fail. Sometimes your request arrived and only the answer got lost, so you cannot know if the journal was posted. This page shows how to find out by simply sending it again.
+
+The examples continue from the [quickstart](/quickstart) and use its address, token, book and accounts. The last part also needs the scope `accounts:read`.
+
+## Send the same key again
+
+Every journal needs an `Idempotency-Key`: a text you choose, different for each request. Brisk remembers it together with the request. **If the same key and body come again, you get the first journal back** and nothing is posted.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: top-up-october" \
+  --retry 5 --max-time 30 \
+  -d '{
+    "accounting_date": "2026-10-01",
+    "description": "Owner adds money",
+    "lines": [
+      {"account_id": "'$BANK'", "side": "debit", "amount": "300.00"},
+      {"account_id": "'$CAPITAL'", "side": "credit", "amount": "300.00"}
+    ]
+  }' | jq '.data.label'
+```
+
+Run it twice. The label is the same both times.
+
+`--retry 5` makes `curl` try again after a timeout, a `429` or a server error. That is only safe because of the key.
+
+<Warning>
+**Save the key before you send the request,** together with the event in your own database. A key made just before each try is new every time, and protects nothing.
+</Warning>
+
+A key has 1 to 64 letters, digits, hyphens or underscores. A random UUID is a good one.
+
+## Do not use a key for something else
+
+Send the same key with another amount.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: top-up-october" \
+  -d '{
+    "accounting_date": "2026-10-01",
+    "description": "Owner adds money",
+    "lines": [
+      {"account_id": "'$BANK'", "side": "debit", "amount": "350.00"},
+      {"account_id": "'$CAPITAL'", "side": "credit", "amount": "350.00"}
+    ]
+  }' | jq
+```
+
+The answer is `409` with the code `IDEMPOTENCY_KEY_CONFLICT`. Nothing is posted.
+
+A request that was refused does not use up its key. Correct the journal and send it with the same key, or with a new one.
+
+## What to do after each answer
+
+| Answer | What happened | What to do |
+| --- | --- | --- |
+| No answer, or `5xx` | Unknown | Send the same request with the same key |
+| `201` | Posted, now or the first time | Save the journal's id |
+| `429` | Too many requests | Wait for the seconds in `Retry-After`, then send it again |
+| `409` | It conflicts with what is in the book | Read the `code`. Do not retry in a loop |
+| `400`, `422` | Something in the request is wrong | Correct it first |
+| `401`, `403`, `404` | The token cannot do this | Check the token, its scopes and the id |
+
+Wait a little longer after each failed try, and stop after a few. Then tell a person.
+
+## Which requests take a key
+
+| Request | `Idempotency-Key` |
+| --- | --- |
+| Post or reverse a journal | Required |
+| Create a customer, supplier or contact, or add an address, alias or phone number | Optional. Send one |
+| Create an account, a dimension or a value | None. The name can exist only once in its place, so a second try is `409` |
+| Read anything | Not needed |
+
+The key protects one request. If two programs could send the same event, also send an [`external_id`](/connect-another-system).
+
+## Change a record safely
+
+Two people can change the same account at the same moment. To protect the first change, Brisk asks which version you looked at.
+
+First read the account, and keep its `ETag`.
+
+```bash
+ETAG=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts/$BANK" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -o /dev/null -w '%header{etag}')
+
+echo $ETAG
+```
+
+Then send it as `If-Match` with your change.
+
+```bash
+curl -s -X PATCH "$BRISK_URL/api/v1/books/$BOOK/accounts/$BANK" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "If-Match: $ETAG" \
+  -d '{"name": "Main bank"}' | jq
+```
+
+Run the second command again. The answer is now `412` with the code `VERSION_CONFLICT`, because the account changed after you read it.
+
+After a `412`, read the record again and look at it. If your change is already there, you are done. If not, decide whether it is still right, and send it with the new `ETag`.
