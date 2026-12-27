@@ -1,0 +1,117 @@
+---
+title: Fix a mistake
+sidebarTitle: Fix a mistake
+description: Undo a posted journal with a reversal, and post it again the right way.
+---
+
+A posted journal cannot be edited or deleted. This keeps a book honest: nobody can change last month without leaving a trace.
+
+You fix a mistake with two new journals. The first one, a **reversal**, undoes the wrong one. The second one is right.
+
+The examples continue from the [quickstart](/quickstart) and use its address, token, book and bank account. The token also needs the scopes `journals:read` and `journals:reverse`.
+
+## Post a journal with a mistake
+
+Create two expense accounts.
+
+```bash
+export OFFICE=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "posting", "account_type": "expense", "name": "Office costs"}' | jq -r '.data.id')
+
+export TRAVEL=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "posting", "account_type": "expense", "name": "Travel"}' | jq -r '.data.id')
+
+echo $OFFICE $TRAVEL
+```
+
+A train ticket of 75 goes to office costs. It should have been travel.
+
+```bash
+export WRONG=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: train-ticket" \
+  -d '{
+    "accounting_date": "2026-08-04",
+    "description": "Train ticket",
+    "lines": [
+      {"account_id": "'$OFFICE'", "side": "debit", "amount": "75.00"},
+      {"account_id": "'$BANK'", "side": "credit", "amount": "75.00"}
+    ]
+  }' | jq -r '.data.id')
+
+echo $WRONG
+```
+
+## Reverse it
+
+Send only a date and a reason. Brisk copies the lines and swaps debit and credit, so the two journals cancel each other.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals/$WRONG/reversals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: undo-train-ticket" \
+  -d '{"accounting_date": "2026-08-04", "reason": "Posted to office costs, should be travel"}' | jq
+```
+
+The answer is the new journal. Its `reversal_of` names the journal it undoes.
+
+**Which date?** Use the date of the original, and the month looks as if the mistake never happened. If that month is [locked](/lock-past-months), use a later date. It can never be before the original.
+
+## Post it again
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: train-ticket-2" \
+  -d '{
+    "accounting_date": "2026-08-04",
+    "description": "Train ticket",
+    "lines": [
+      {"account_id": "'$TRAVEL'", "side": "debit", "amount": "75.00"},
+      {"account_id": "'$BANK'", "side": "credit", "amount": "75.00"}
+    ]
+  }' | jq
+```
+
+This is a new request, so it needs a new `Idempotency-Key`. If you send an `external_id`, that must be new too, such as `train-ticket:2`. The first one stays taken.
+
+## Check the result
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/reports/profit-and-loss?from=2026-08-01&to=2026-08-31" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq '.data'
+```
+
+If the book has no other journals in August, `total_expenses` is `75.00`, and the only row is Travel. Office costs add up to zero, so they are left out.
+
+The history is still there. The wrong journal now has `reversed_by`, which names its reversal.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals/$WRONG" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq '.data | {label, description, reversed_by}'
+```
+
+## What can change later
+
+| You can change | You cannot change |
+| --- | --- |
+| The name of an account, a contact or a label | The date, lines and amounts of a journal |
+| Whether an account is still used | Its description and reference |
+| | Its customer or supplier, and its labels |
+| | Its `external_id` and `source` |
+
+A new name shows everywhere, also on old journals.
+
+## Good to know
+
+- **A journal is reversed as a whole.** To correct one line, reverse the journal and post all its lines again.
+- **A journal is reversed once.** A second try is `409` with the code `JOURNAL_ALREADY_REVERSED`.
+- **A reversal cannot be reversed.** If you reversed the wrong journal, post it again as a new one.
+- **An account you no longer use blocks a reversal.** Make it active again first.

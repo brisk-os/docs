@@ -1,0 +1,152 @@
+---
+title: Record what customers owe you
+sidebarTitle: Customers and suppliers
+description: Sell now and get paid later, see what each customer owes, and do the same for suppliers.
+---
+
+When a customer pays later, two things happen on two dates. First you earn the money, and later you receive it. Until then, the customer owes you. This page shows how to record that and see who owes what.
+
+The examples continue from the [quickstart](/quickstart) and use its address, token, book and bank account. The token also needs the scopes `contacts:write`, `parties:write` and `party_reports:read`.
+
+## Two words: contact and party
+
+- A **contact** is a person or company you deal with. All books of your organization share it.
+- A **party** is that contact as a customer or a supplier in one book.
+
+One company can be both. It is then one contact with two parties, and what it owes you is not mixed with what you owe it.
+
+## Create the account and the customer
+
+All customers can share one account. `party_role` tells Brisk that every line on it must name a customer.
+
+```bash
+export OWED=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "posting", "account_type": "asset", "party_role": "customer", "name": "Owed by customers"}' | jq -r '.data.id')
+
+export WORK=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/accounts" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "posting", "account_type": "income", "name": "Repair work"}' | jq -r '.data.id')
+
+echo $OWED $WORK
+```
+
+What customers owe you is something the business has, so the account is an asset.
+
+Now create the contact and the party in one request.
+
+```bash
+export CAFE=$(curl -s "$BRISK_URL/api/v1/books/$BOOK/parties" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: lakeside-cafe" \
+  -d '{
+    "role": "customer",
+    "main_account_id": "'$OWED'",
+    "contact": {"display_name": "Lakeside Cafe", "profile": {"kind": "organization"}}
+  }' | jq -r '.data.id')
+
+echo $CAFE
+```
+
+The id starts with `party_`. `main_account_id` is the account where this customer's bills go.
+
+## Record the sale
+
+You repair the café's bicycles for 240, and it will pay later.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: cafe-repair" \
+  -d '{
+    "accounting_date": "2026-09-03",
+    "description": "Repair of four bicycles",
+    "lines": [
+      {"account_id": "'$OWED'", "side": "debit", "amount": "240.00", "party_id": "'$CAFE'"},
+      {"account_id": "'$WORK'", "side": "credit", "amount": "240.00"}
+    ]
+  }' | jq
+```
+
+The income is in September, when you did the work. The bank has not changed.
+
+## Record the payment
+
+The café pays 100 of it.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: cafe-payment" \
+  -d '{
+    "accounting_date": "2026-09-20",
+    "description": "Payment from Lakeside Cafe",
+    "lines": [
+      {"account_id": "'$BANK'", "side": "debit", "amount": "100.00"},
+      {"account_id": "'$OWED'", "side": "credit", "amount": "100.00", "party_id": "'$CAFE'"}
+    ]
+  }' | jq
+```
+
+The payment is not income. You already counted that when you did the work.
+
+## See who owes what
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/reports/party-balances?as_of=2026-09-30&role=customer" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq '.data'
+```
+
+The balance of the café is `140.00` on the side `debit`: it still owes you 140. On the side `credit`, you would owe the customer, for example after it paid too much.
+
+To see how it got there, read the history of one customer.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/reports/party-ledger?party_id=$CAFE&account_id=$OWED&from=2026-09-01&to=2026-09-30" \
+  -H "Authorization: Bearer $BRISK_TOKEN" | jq '.data.rows'
+```
+
+There are two rows, the sale and the payment. `running_balance` goes from 240 to 140.
+
+## Forget the customer
+
+A line on this account without a customer is refused, so the total always agrees with the list of customers.
+
+```bash
+curl -s "$BRISK_URL/api/v1/books/$BOOK/journals" \
+  -H "Authorization: Bearer $BRISK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: nobody" \
+  -d '{
+    "accounting_date": "2026-09-21",
+    "description": "Payment from somebody",
+    "lines": [
+      {"account_id": "'$BANK'", "side": "debit", "amount": "40.00"},
+      {"account_id": "'$OWED'", "side": "credit", "amount": "40.00"}
+    ]
+  }' | jq
+```
+
+The answer is `422` with the code `PARTY_ATTRIBUTION_INVALID`, and `errors` names the line. Nothing is posted.
+
+## Suppliers work the other way round
+
+| | Customers | Suppliers |
+| --- | --- | --- |
+| Type of the account | `asset` | `liability` |
+| `party_role` | `customer` | `supplier` |
+| A bill | Debit, you are owed more | Credit, you owe more |
+| A payment | Credit | Debit |
+| Normal side of the balance | `debit` | `credit` |
+
+## Good to know
+
+- **Money paid in advance** can have its own account: a `liability` with the `party_role` `customer`. You owe the customer the work, or the money back. The customer then has one balance on each account, and Brisk does not subtract one from the other.
+- **Brisk does not match payments to bills yet.** It knows that the café owes 140, but not which bill is open.
+- **A customer with a balance cannot be deactivated.** Bring the balance to zero first.
+- **A party stays on its journals.** If a journal names the wrong customer, [reverse it](/fix-a-mistake) and post it again.
